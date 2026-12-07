@@ -209,3 +209,73 @@ func windowDragHeld() bool {
 	)
 	return mask&(button1Mask|mod4Mask) == button1Mask|mod4Mask
 }
+
+// pointerInWindow reports whether the pointer is over win's frame.
+func pointerInWindow(win *mygo.Window) bool {
+	if win == nil || os.Getenv("WAYLAND_DISPLAY") != "" {
+		return false
+	}
+	s, err := loadX11Shape()
+	if err != nil {
+		return false
+	}
+	native := win.NativeHandle()
+	if native == 0 {
+		return false
+	}
+	surface := s.gtkNativeSurface(native)
+	if surface == 0 {
+		return false
+	}
+	xid := s.x11SurfaceXID(surface)
+	if xid == 0 {
+		return false
+	}
+	dpy := s.openDisplay(nil)
+	if dpy == 0 {
+		return false
+	}
+	defer s.closeDisplay(dpy)
+
+	var root uint64
+	var gx, gy int32
+	var width, height, border, depth uint32
+	if s.getGeometry(dpy, xid, &root, &gx, &gy, &width, &height, &border, &depth) == 0 || width == 0 || height == 0 {
+		return false
+	}
+	var rootReturn, childReturn uint64
+	var rootX, rootY, winX, winY int32
+	var mask uint32
+	if s.queryPointer(dpy, root, &rootReturn, &childReturn, &rootX, &rootY, &winX, &winY, &mask) == 0 {
+		return false
+	}
+	return rootX >= gx && rootX < gx+int32(width) && rootY >= gy && rootY < gy+int32(height)
+}
+
+// pointerButtonDown reports whether any mouse button is held.
+func pointerButtonDown() bool {
+	if os.Getenv("WAYLAND_DISPLAY") != "" {
+		return false
+	}
+	s, err := loadX11Shape()
+	if err != nil {
+		return false
+	}
+	dpy := s.openDisplay(nil)
+	if dpy == 0 {
+		return false
+	}
+	defer s.closeDisplay(dpy)
+	root := s.defaultRoot(dpy)
+	if root == 0 {
+		return false
+	}
+	var rootReturn, childReturn uint64
+	var rootX, rootY, winX, winY int32
+	var mask uint32
+	if s.queryPointer(dpy, root, &rootReturn, &childReturn, &rootX, &rootY, &winX, &winY, &mask) == 0 {
+		return false
+	}
+	const buttons = (1 << 8) | (1 << 9) | (1 << 10) | (1 << 11) | (1 << 12)
+	return mask&buttons != 0
+}

@@ -9,3 +9,9 @@ func roundWindow(*mygo.Window, float32) {}
 
 // windowDragHeld is false where the window manager handles the drag.
 func windowDragHeld() bool { return false }
+
+// pointerInWindow is false where the platform has no X11 pointer query.
+func pointerInWindow(*mygo.Window) bool { return false }
+
+// pointerButtonDown is false where the platform has no X11 pointer query.
+func pointerButtonDown() bool { return false }

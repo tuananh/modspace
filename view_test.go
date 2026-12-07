@@ -367,3 +367,23 @@ func TestVolumePrompt(t *testing.T) {
 		t.Fatal("volume prompt stayed open")
 	}
 }
+
+func TestBlurAction(t *testing.T) {
+	for _, tc := range []struct {
+		name                     string
+		inside, button, dragging bool
+		want                     blurAction
+	}{
+		{"inside", true, false, false, blurRefocus},
+		{"inside-drag", true, true, true, blurKeep},
+		{"outside-click", false, true, false, blurHide},
+		{"outside-no-click", false, false, false, blurKeep},
+		{"outside-drag", false, true, true, blurHide},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			if got := blurActionFor(tc.inside, tc.button, tc.dragging); got != tc.want {
+				t.Fatalf("blurActionFor = %v, want %v", got, tc.want)
+			}
+		})
+	}
+}

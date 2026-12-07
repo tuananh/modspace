@@ -924,6 +924,49 @@ func (l *launcher) palettePosition() (winX, winY int) {
 	return int(panelX), int(panelY)
 }
 
+// blurAction says what a focus loss should do: keep the palette, take focus
+// back, or dismiss it because the pointer click landed outside.
+type blurAction int
+
+const (
+	blurKeep blurAction = iota
+	blurRefocus
+	blurHide
+)
+
+func blurActionFor(inside, button, dragging bool) blurAction {
+	if inside {
+		if dragging {
+			return blurKeep
+		}
+		return blurRefocus
+	}
+	if button {
+		return blurHide
+	}
+	return blurKeep
+}
+
+// takeFocusBack takes the keyboard back after a spurious focus loss.
+func (l *launcher) takeFocusBack() {
+	l.after(60*time.Millisecond, func() {
+		if l.panel == nil || l.quitting {
+			return
+		}
+		l.panel.Update(func() {
+			if !l.panel.IsVisible() || l.panel.IsFocused() {
+				return
+			}
+			l.panel.Focus()
+			if l.volumeOpen.Peek() && l.volumeInput.Valid() {
+				l.volumeInput.Focus()
+			} else if !l.settingsOpen.Peek() {
+				l.input.Focus()
+			}
+		})
+	})
+}
+
 // show locates the palette on the display with the pointer and gives the
 // search field the keyboard.
 func (l *launcher) show() {
@@ -1139,15 +1182,26 @@ func (l *launcher) ready() {
 		l.hide()
 	})
 	l.panel.OnBlur(func() {
-		if l.quitting || time.Since(l.shownAt) < 300*time.Millisecond {
+		if l.quitting {
 			return
 		}
-		// The window manager takes focus to start a mod+drag; hiding then
-		// would abort the move (i3 logs "UnmapNotify ... aborting").
-		if windowDragHeld() {
+		// Cue dismisses only for a click outside, never for a focus change
+		// on its own. A mod+drag also begins with a focus loss.
+		inside := pointerInWindow(l.panel)
+		dragging := windowDragHeld()
+		switch blurActionFor(inside, pointerButtonDown(), dragging) {
+		case blurRefocus:
+			l.takeFocusBack()
+			return
+		case blurHide:
+			l.hide()
 			return
 		}
-		l.hide()
+		// Something took focus without a click: keep the palette open. If
+		// it happens just after opening, take the keyboard back too.
+		if !dragging && time.Since(l.shownAt) < 500*time.Millisecond {
+			l.takeFocusBack()
+		}
 	})
 	l.registerShortcut()
 	l.setUpTray()

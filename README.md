@@ -33,7 +33,8 @@ well under a second.
   launcher learns what you open and puts it first. On a first run it
   suggests a few well-known applications it finds installed.
 - **Keyboard first**: arrow keys, `↵`, `Esc`, `Ctrl+K`, `Ctrl+P`,
-  `Ctrl+Shift+F`, `Ctrl+R` and `Ctrl+Q`.
+  `Ctrl+Shift+F`, `Ctrl+R` and `Ctrl+Q`. Cue dismisses when you click
+  another window or press `Esc`; a focus change alone does not close it.
 - **No backdrop capture**: the surface is a deep charcoal gradient, so the
   palette looks the same over any application and needs no compositor or
   screenshot permission.
