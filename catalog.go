@@ -233,6 +233,76 @@ func (l *launcher) commandEntries() []entry {
 			run:      l.takeScreenshot,
 		},
 		{
+			id: "cmd:volume-mute", kind: kindCommand, name: "Toggle Mute", subtitle: "Command",
+			glyph: glyphVolumeMute, tint: tintRed,
+			keywords: []string{"mute", "unmute", "silence", "sound", "audio", "volume"},
+			keepOpen: true,
+			run:      l.volumeToggleMute,
+		},
+		{
+			id: "cmd:volume-up", kind: kindCommand, name: "Turn Volume Up", subtitle: "Command",
+			glyph: glyphVolumeUp, tint: tintGreen,
+			keywords: []string{"volume", "up", "raise", "increase", "louder", "sound", "audio"},
+			keepOpen: true,
+			run: func() error {
+				return l.volumeAdjust(volumeStepPercent)
+			},
+		},
+		{
+			id: "cmd:volume-down", kind: kindCommand, name: "Turn Volume Down", subtitle: "Command",
+			glyph: glyphVolumeDown, tint: tintOrange,
+			keywords: []string{"volume", "down", "lower", "decrease", "quieter", "sound", "audio"},
+			keepOpen: true,
+			run: func() error {
+				return l.volumeAdjust(-volumeStepPercent)
+			},
+		},
+		{
+			id: "cmd:volume-set", kind: kindCommand, name: "Set Volume…", subtitle: "Command",
+			glyph: glyphVolume, tint: tintSky,
+			keywords: []string{"volume", "set", "level", "percent", "sound", "audio"},
+			keepOpen: true,
+			run: func() error {
+				l.openVolumePrompt()
+				return nil
+			},
+		},
+		{
+			id: "cmd:volume-0", kind: kindCommand, name: "Set Volume to 0%", subtitle: "Command",
+			glyph: glyphVolume, tint: tintSky,
+			keywords: []string{"volume", "set", "level", "percent", "sound", "audio", "0", "0%"},
+			keepOpen: true,
+			run:      func() error { return l.volumePreset(0) },
+		},
+		{
+			id: "cmd:volume-25", kind: kindCommand, name: "Set Volume to 25%", subtitle: "Command",
+			glyph: glyphVolume, tint: tintSky,
+			keywords: []string{"volume", "set", "level", "percent", "sound", "audio", "25", "25%"},
+			keepOpen: true,
+			run:      func() error { return l.volumePreset(25) },
+		},
+		{
+			id: "cmd:volume-50", kind: kindCommand, name: "Set Volume to 50%", subtitle: "Command",
+			glyph: glyphVolume, tint: tintSky,
+			keywords: []string{"volume", "set", "level", "percent", "sound", "audio", "50", "50%"},
+			keepOpen: true,
+			run:      func() error { return l.volumePreset(50) },
+		},
+		{
+			id: "cmd:volume-75", kind: kindCommand, name: "Set Volume to 75%", subtitle: "Command",
+			glyph: glyphVolume, tint: tintSky,
+			keywords: []string{"volume", "set", "level", "percent", "sound", "audio", "75", "75%"},
+			keepOpen: true,
+			run:      func() error { return l.volumePreset(75) },
+		},
+		{
+			id: "cmd:volume-100", kind: kindCommand, name: "Set Volume to 100%", subtitle: "Command",
+			glyph: glyphVolume, tint: tintSky,
+			keywords: []string{"volume", "set", "level", "percent", "sound", "audio", "100", "100%"},
+			keepOpen: true,
+			run:      func() error { return l.volumePreset(100) },
+		},
+		{
 			id: "cmd:preferences", kind: kindCommand, name: "Cue Preferences", subtitle: "Command",
 			glyph: glyphSliders, tint: tintSlate,
 			keywords: []string{"settings", "preferences", "shortcut", "hotkey", "login", "options"},

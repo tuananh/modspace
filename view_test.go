@@ -32,6 +32,10 @@ func testLauncher(t *testing.T) (*launcher, *config, *ui.Tester) {
 	l.systemPoweroff = func() error { return nil }
 	l.systemReboot = func() error { return nil }
 	l.systemLogout = func() error { return nil }
+	l.volumeSet = func(int) error { return nil }
+	l.volumeStep = func(int) (int, error) { return 50, nil }
+	l.volumeToggle = func() error { return nil }
+	l.volumeStatus = func() (int, bool, error) { return 50, false, nil }
 	loginOn := false
 	l.openAtLogin = func() bool { return loginOn }
 	l.setOpenAtLogin = func(v bool) error { loginOn = v; return nil }
@@ -247,5 +251,119 @@ func TestViewSystemCancel(t *testing.T) {
 	}
 	if power {
 		t.Fatal("shutdown ran after cancel")
+	}
+}
+
+func TestVolumeStepCommands(t *testing.T) {
+	for _, tc := range []struct {
+		name  string
+		query string
+		delta int
+		want  int
+		text  string
+	}{
+		{"up", "turn volume up", 5, 55, "Volume 55%"},
+		{"down", "turn volume down", -5, 45, "Volume 45%"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			l, _, tt := testLauncher(t)
+			step := 0
+			l.volumeStep = func(delta int) (int, error) {
+				step = delta
+				return 50 + delta, nil
+			}
+			if err := tt.Focus("Search apps and commands"); err != nil {
+				t.Fatal(err)
+			}
+			tt.Type(tc.query)
+			tt.Frame()
+			tt.Key(0, ui.KeyEnter)
+			tt.Frame()
+			if step != tc.delta {
+				t.Fatalf("step = %d, want %d", step, tc.delta)
+			}
+			if !tt.HasText(tc.text) {
+				t.Fatalf("no %q in %v", tc.text, tt.Texts())
+			}
+		})
+	}
+}
+
+func TestVolumeMuteCommand(t *testing.T) {
+	l, _, tt := testLauncher(t)
+	muted := false
+	l.volumeToggle = func() error {
+		muted = !muted
+		return nil
+	}
+	l.volumeStatus = func() (int, bool, error) { return 50, muted, nil }
+	if err := tt.Focus("Search apps and commands"); err != nil {
+		t.Fatal(err)
+	}
+	tt.Type("toggle mute")
+	tt.Frame()
+	tt.Key(0, ui.KeyEnter)
+	tt.Frame()
+	if !muted {
+		t.Fatal("mute was not toggled")
+	}
+	if !tt.HasText("Muted") {
+		t.Fatalf("no mute toast: %v", tt.Texts())
+	}
+}
+
+func TestVolumePresetCommand(t *testing.T) {
+	l, _, tt := testLauncher(t)
+	var set = -1
+	l.volumeSet = func(percent int) error {
+		set = percent
+		return nil
+	}
+	if err := tt.Focus("Search apps and commands"); err != nil {
+		t.Fatal(err)
+	}
+	tt.Type("set volume to 25%")
+	tt.Frame()
+	tt.Key(0, ui.KeyEnter)
+	tt.Frame()
+	if set != 25 {
+		t.Fatalf("set = %d, want 25", set)
+	}
+	if !tt.HasText("Volume 25%") {
+		t.Fatalf("no volume toast: %v", tt.Texts())
+	}
+}
+
+func TestVolumePrompt(t *testing.T) {
+	l, _, tt := testLauncher(t)
+	var set = -1
+	l.volumeSet = func(percent int) error {
+		set = percent
+		return nil
+	}
+	if err := tt.Focus("Search apps and commands"); err != nil {
+		t.Fatal(err)
+	}
+	tt.Type("set volume")
+	tt.Frame()
+	tt.Key(0, ui.KeyEnter)
+	tt.Frame()
+	if !l.volumeOpen.Peek() {
+		t.Fatal("set volume did not open the prompt")
+	}
+	if !tt.HasText("Set Volume") {
+		t.Fatalf("no volume prompt: %v", tt.Texts())
+	}
+	if err := tt.Focus("Volume percentage"); err != nil {
+		t.Fatal(err)
+	}
+	tt.Type("42")
+	tt.Key(0, ui.KeyEnter)
+	tt.Frame()
+	if set != 42 {
+		t.Fatalf("set = %d, want 42", set)
+	}
+	if l.volumeOpen.Peek() {
+		t.Fatal("volume prompt stayed open")
 	}
 }

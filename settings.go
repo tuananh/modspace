@@ -13,7 +13,7 @@ import (
 // screen of the panel rather than a second window:
 // one palette, one place to come back from.
 func (l *launcher) openSettings() {
-	if l.settingsOpen.Peek() || l.pending.Peek() != nil {
+	if l.settingsOpen.Peek() || l.pending.Peek() != nil || l.volumeOpen.Peek() {
 		return
 	}
 	l.menu.Set(menuNone)

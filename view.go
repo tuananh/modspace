@@ -93,6 +93,51 @@ func (l *launcher) aboutOverlay() {
 	})
 }
 
+// volumeOverlay asks for an exact volume percentage.
+func (l *launcher) volumeOverlay() {
+	m := l.metrics
+	fill := s.Of(s.Position(s.Absolute), s.Top(0), s.Left(0), s.Right(0), s.Bottom(0))
+	ui.Box().Style(fill, s.Align(s.Center), s.Justify(s.Center)).Children(func() {
+		ui.Box().Style(fill, s.Background(s.RGBA(0, 0, 0, 0.44))).OnClick(l.closeVolumePrompt)
+		ui.Column().Style(
+			s.Width(m.v(360)),
+			s.Padding(m.v(22)), s.Gap(m.v(11)),
+			s.Radius(m.v(20)),
+			s.Align(s.Center),
+			s.Background(s.RGBA(24, 24, 28, 0.98)),
+			s.BorderWidth(m.v(1)), s.BorderColor(colors.borderSoft),
+			s.Shadow(s.BoxShadow{Y: m.v(16), Blur: m.v(48), Color: s.RGBA(0, 0, 0, 0.45)}),
+		).Children(func() {
+			l.iconTile(glyphVolume, tintSky, m.v(46)).Style(s.AlignSelf(s.Center))
+			ui.Text("Set Volume").Style(
+				s.FontSize(m.v(18)), s.FontWeight(s.Semibold),
+				s.TextColor(colors.textPrimary), s.TextAlign(s.Center),
+			)
+			ui.Text("Enter a percentage from 0 to 100.").Style(
+				s.FontSize(m.v(13)), s.TextColor(colors.textSecondary),
+				s.TextAlign(s.Center), s.LineHeight(1.4),
+			)
+			l.volumeInput = ui.TextInput(l.volumeDraft).
+				Placeholder("0–100").
+				OnSubmit(l.applyVolumePrompt).
+				Label("Volume percentage").
+				Style(
+					s.Width(m.v(140)), s.Height(m.v(38)),
+					s.Padding(0, m.v(12)), s.Radius(m.v(9)),
+					s.AlignSelf(s.Center),
+					s.Background(s.RGBA(255, 255, 255, 0.08)),
+					s.BorderWidth(m.v(1)), s.BorderColor(colors.borderSoft),
+					s.FontSize(m.v(16)), s.TextColor(colors.textPrimary),
+					s.TextAlign(s.Center),
+				)
+			ui.Row().Style(s.Gap(m.v(10)), s.Justify(s.Center), s.Align(s.Center), s.Padding(m.v(6), 0)).Children(func() {
+				l.confirmButton("Cancel", false, false, l.closeVolumePrompt)
+				l.confirmButton("Set", true, false, l.applyVolumePrompt)
+			})
+		})
+	})
+}
+
 // confirmOverlay asks before a command ends the session.
 func (l *launcher) confirmOverlay() {
 	m := l.metrics

@@ -91,13 +91,16 @@ type launcher struct {
 	about        *ui.Signal[bool]
 	settingsOpen *ui.Signal[bool]
 	pending      *ui.Signal[*confirmRequest]
+	volumeOpen   *ui.Signal[bool]
+	volumeDraft  *ui.Signal[string]
 	toastMsg     *ui.Signal[*toast]
 
-	sections  *ui.Memo[[]launcherSection]
-	rows      *ui.Memo[[]listRow]
-	input     ui.Element
-	scroll    *ui.ScrollState
-	viewReady bool
+	sections    *ui.Memo[[]launcherSection]
+	rows        *ui.Memo[[]listRow]
+	input       ui.Element
+	scroll      *ui.ScrollState
+	volumeInput ui.Element
+	viewReady   bool
 
 	displayScale float64
 	rowEls       map[string]ui.Element
@@ -124,6 +127,10 @@ type launcher struct {
 	systemPoweroff func() error
 	systemReboot   func() error
 	systemLogout   func() error
+	volumeSet      func(int) error
+	volumeStep     func(int) (int, error)
+	volumeToggle   func() error
+	volumeStatus   func() (int, bool, error)
 	notify         func(title, body string)
 	after          func(time.Duration, func())
 	onHide         func()
@@ -146,6 +153,8 @@ func newLauncher(cfg *config, m paletteMetrics, lk *look, d mygo.Display) *launc
 		about:          ui.NewSignal(false),
 		settingsOpen:   ui.NewSignal(false),
 		pending:        ui.NewSignal[*confirmRequest](nil),
+		volumeOpen:     ui.NewSignal(false),
+		volumeDraft:    ui.NewSignal(""),
 		toastMsg:       ui.NewSignal[*toast](nil),
 		rowEls:         map[string]ui.Element{},
 		iconCache:      map[string]*ui.Bitmap{},
@@ -161,6 +170,10 @@ func newLauncher(cfg *config, m paletteMetrics, lk *look, d mygo.Display) *launc
 	l.systemPoweroff = l.powerOff
 	l.systemReboot = l.reboot
 	l.systemLogout = l.logOut
+	l.volumeSet = setSystemVolume
+	l.volumeStep = stepSystemVolume
+	l.volumeToggle = toggleSystemMute
+	l.volumeStatus = systemVolumeStatus
 	l.commands = l.commandEntries()
 	l.winW = m.panelW
 	l.winH = m.panelH
@@ -223,6 +236,7 @@ func (l *launcher) panelBody() {
 			}
 			l.paletteContent()
 		})
+		ui.Show(func() bool { return l.volumeOpen.Get() }, l.volumeOverlay)
 		ui.Show(func() bool { return l.pending.Get() != nil }, l.confirmOverlay)
 		ui.Show(func() bool { return l.toastMsg.Get() != nil }, l.toastOverlay)
 	})
@@ -385,6 +399,10 @@ func (l *launcher) overlays() {
 // escape is one key that steps back: close a menu or card, clear the
 // query, then hide the palette.
 func (l *launcher) escape() {
+	if l.volumeOpen.Peek() {
+		l.closeVolumePrompt()
+		return
+	}
 	if l.pending.Peek() != nil {
 		l.cancelPending()
 		return
@@ -411,6 +429,10 @@ func (l *launcher) escape() {
 
 // enter runs the highlighted menu row, or opens the chosen entry.
 func (l *launcher) enter() {
+	if l.volumeOpen.Peek() {
+		l.applyVolumePrompt()
+		return
+	}
 	if l.pending.Peek() != nil {
 		l.confirmPending()
 		return
@@ -431,7 +453,7 @@ func (l *launcher) enter() {
 
 // move steps the selection, or the menu's highlight while one is open.
 func (l *launcher) move(by int) {
-	if l.settingsOpen.Peek() || l.about.Peek() || l.pending.Peek() != nil {
+	if l.settingsOpen.Peek() || l.about.Peek() || l.pending.Peek() != nil || l.volumeOpen.Peek() {
 		return
 	}
 	if l.menu.Peek() != menuNone {
@@ -570,7 +592,7 @@ func (l *launcher) showToast(text string, tone toastTone) {
 
 // toggleActions opens or closes the Actions menu.
 func (l *launcher) toggleActions() {
-	if l.settingsOpen.Peek() || l.about.Peek() || l.pending.Peek() != nil {
+	if l.settingsOpen.Peek() || l.about.Peek() || l.pending.Peek() != nil || l.volumeOpen.Peek() {
 		return
 	}
 	if l.menu.Peek() == menuActions {
@@ -587,7 +609,7 @@ func (l *launcher) toggleActions() {
 
 // openOptions opens or closes the launcher's own menu.
 func (l *launcher) openOptions() {
-	if l.settingsOpen.Peek() || l.about.Peek() || l.pending.Peek() != nil {
+	if l.settingsOpen.Peek() || l.about.Peek() || l.pending.Peek() != nil || l.volumeOpen.Peek() {
 		return
 	}
 	if l.menu.Peek() == menuOptions {
@@ -662,7 +684,7 @@ func (l *launcher) runMenu(i int) {
 }
 
 func (l *launcher) toggleFavorite() {
-	if l.settingsOpen.Peek() || l.about.Peek() || l.pending.Peek() != nil {
+	if l.settingsOpen.Peek() || l.about.Peek() || l.pending.Peek() != nil || l.volumeOpen.Peek() {
 		return
 	}
 	e, ok := l.chosenEntry()
@@ -685,7 +707,7 @@ func (l *launcher) moveFavorite(id string, by int) {
 }
 
 func (l *launcher) revealChosen() {
-	if l.settingsOpen.Peek() || l.about.Peek() || l.pending.Peek() != nil {
+	if l.settingsOpen.Peek() || l.about.Peek() || l.pending.Peek() != nil || l.volumeOpen.Peek() {
 		return
 	}
 	if e, ok := l.chosenEntry(); ok && e.path != "" {
@@ -694,7 +716,7 @@ func (l *launcher) revealChosen() {
 }
 
 func (l *launcher) copyChosen() {
-	if l.settingsOpen.Peek() || l.about.Peek() || l.pending.Peek() != nil {
+	if l.settingsOpen.Peek() || l.about.Peek() || l.pending.Peek() != nil || l.volumeOpen.Peek() {
 		return
 	}
 	if e, ok := l.chosenEntry(); ok {
@@ -718,6 +740,91 @@ func (l *launcher) toggleOpenAtLogin() {
 	} else {
 		l.showToast("Cue does not open at login", toastPlain)
 	}
+}
+
+// openVolumePrompt asks for a percentage in the palette.
+func (l *launcher) openVolumePrompt() {
+	if l.volumeOpen.Peek() {
+		return
+	}
+	l.volumeDraft.Set("")
+	l.menu.Set(menuNone)
+	l.about.Set(false)
+	l.volumeOpen.Set(true)
+	l.after(60*time.Millisecond, func() {
+		if l.panel == nil || !l.volumeOpen.Peek() {
+			return
+		}
+		l.panel.Update(func() {
+			if l.volumeInput.Valid() {
+				l.volumeInput.Focus()
+			}
+		})
+	})
+}
+
+// closeVolumePrompt dismisses the percentage prompt.
+func (l *launcher) closeVolumePrompt() {
+	l.volumeOpen.Set(false)
+	l.volumeDraft.Set("")
+	l.input.Focus()
+}
+
+// applyVolumePrompt reads the prompt's percentage and sets the sink.
+func (l *launcher) applyVolumePrompt() {
+	if !l.volumeOpen.Peek() {
+		return
+	}
+	percent, err := parseVolumePercent(l.volumeDraft.Peek())
+	if err != nil {
+		l.showToast("Enter a volume from 0 to 100", toastError)
+		return
+	}
+	if err := l.volumeSet(percent); err != nil {
+		l.report("Could not set the volume", err)
+		return
+	}
+	l.volumeOpen.Set(false)
+	l.volumeDraft.Set("")
+	l.showToast(fmt.Sprintf("Volume %d%%", percent), toastPlain)
+	l.input.Focus()
+}
+
+// volumeAdjust steps the sink and reports the new level.
+func (l *launcher) volumeAdjust(delta int) error {
+	percent, err := l.volumeStep(delta)
+	if err != nil {
+		return err
+	}
+	l.showToast(fmt.Sprintf("Volume %d%%", percent), toastPlain)
+	return nil
+}
+
+// volumePreset sets an exact level.
+func (l *launcher) volumePreset(percent int) error {
+	if err := l.volumeSet(percent); err != nil {
+		return err
+	}
+	l.showToast(fmt.Sprintf("Volume %d%%", percent), toastPlain)
+	return nil
+}
+
+// volumeToggleMute toggles mute and reports the result.
+func (l *launcher) volumeToggleMute() error {
+	if err := l.volumeToggle(); err != nil {
+		return err
+	}
+	_, muted, err := l.volumeStatus()
+	if err != nil {
+		l.showToast("Mute toggled", toastPlain)
+		return nil
+	}
+	if muted {
+		l.showToast("Muted", toastPlain)
+	} else {
+		l.showToast("Unmuted", toastPlain)
+	}
+	return nil
 }
 
 // cancelPending dismisses a confirmation without running it.
@@ -837,6 +944,7 @@ func (l *launcher) show() {
 	l.menu.Set(menuNone)
 	l.about.Set(false)
 	l.pending.Set(nil)
+	l.volumeOpen.Set(false)
 	l.loadIfStale()
 	l.land()
 	l.shownAt = time.Now()
@@ -859,6 +967,7 @@ func (l *launcher) hide() {
 	l.about.Set(false)
 	l.settingsOpen.Set(false)
 	l.pending.Set(nil)
+	l.volumeOpen.Set(false)
 	if l.panel != nil {
 		l.panel.Hide()
 	}

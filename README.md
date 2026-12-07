@@ -25,8 +25,10 @@ well under a second.
   `vsc` finds Visual Studio Code.
 - **Commands for the everyday Linux actions**: open a terminal, open your
   files, System Settings, lock the screen, log out, restart, shut down,
-  suspend, take a screenshot, and reach Cue's own Preferences, About and
-  Quit. Log out, Restart and Shut Down ask for confirmation first.
+  suspend, take a screenshot, toggle mute, turn the volume up or down,
+  set it to 0/25/50/75/100%, or type an exact percentage, and reach Cue's
+  own Preferences, About and Quit. Log out, Restart and Shut Down ask for
+  confirmation first.
 - **Favorites and Suggestions**: pin an entry with `Ctrl+Shift+F`; the
   launcher learns what you open and puts it first. On a first run it
   suggests a few well-known applications it finds installed.
@@ -48,7 +50,8 @@ well under a second.
   panel uses `libgtk4-layer-shell` when it is installed.
 - Shut Down and Restart use `systemctl`, falling back to `loginctl`. Log Out
   uses the session manager of i3, Sway, GNOME, Xfce or Cinnamon, then
-  `loginctl` for anything else.
+  `loginctl` for anything else. Volume uses `wpctl` (PipeWire), `pactl`
+  (PulseAudio), `pamixer` or `amixer`, whichever answers.
 
 Nothing else is needed at build time. The app has no WebKit dependency and
 no frontend toolchain.
