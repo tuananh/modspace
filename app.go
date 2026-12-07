@@ -107,6 +107,7 @@ type launcher struct {
 	shortcut     string
 	settings     *mygo.Window
 	winW, winH   float32
+	positioned   bool
 
 	loadedAt   time.Time
 	loadingNow bool
@@ -826,8 +827,12 @@ func (l *launcher) show() {
 		l.input.Focus()
 		return
 	}
-	winX, winY := l.palettePosition()
-	l.panel.SetPosition(winX, winY)
+	// Center the first time; after that keep where the user moved it.
+	if !l.positioned {
+		winX, winY := l.palettePosition()
+		l.panel.SetPosition(winX, winY)
+		l.positioned = true
+	}
 	l.query.Set("")
 	l.menu.Set(menuNone)
 	l.about.Set(false)
@@ -1026,6 +1031,11 @@ func (l *launcher) ready() {
 	})
 	l.panel.OnBlur(func() {
 		if l.quitting || time.Since(l.shownAt) < 300*time.Millisecond {
+			return
+		}
+		// The window manager takes focus to start a mod+drag; hiding then
+		// would abort the move (i3 logs "UnmapNotify ... aborting").
+		if windowDragHeld() {
 			return
 		}
 		l.hide()

@@ -25,6 +25,8 @@ type x11Shape struct {
 	closeDisplay     func(dpy uintptr) int32
 	shapeRects       func(dpy uintptr, dest uint64, kind int32, xOff, yOff int32, rects *xRectangle, n int32, op int32, ordering int32)
 	flush            func(dpy uintptr) int32
+	queryPointer     func(dpy uintptr, w uint64, rootReturn, childReturn *uint64, rootX, rootY, winX, winY *int32, mask *uint32) int32
+	defaultRoot      func(dpy uintptr) uint64
 	getGeometry      func(dpy uintptr, d uint64, root *uint64, x, y *int32, width, height, border *uint32, depth *uint32) int32
 	gtkNativeSurface func(native uintptr) uintptr
 	x11SurfaceXID    func(surface uintptr) uint64
@@ -73,6 +75,8 @@ func loadX11Shape() (*x11Shape, error) {
 			!bind(&s.closeDisplay, xlib, "XCloseDisplay") ||
 			!bind(&s.flush, xlib, "XFlush") ||
 			!bind(&s.getGeometry, xlib, "XGetGeometry") ||
+			!bind(&s.queryPointer, xlib, "XQueryPointer") ||
+			!bind(&s.defaultRoot, xlib, "XDefaultRootWindow") ||
 			!bind(&s.shapeRects, xext, "XShapeCombineRectangles") ||
 			!bind(&s.gtkNativeSurface, gtk, "gtk_native_get_surface") ||
 			!bind(&s.x11SurfaceXID, gtk, "gdk_x11_surface_get_xid") {
@@ -171,4 +175,37 @@ func roundedRects(w, h int, radius float64) []xRectangle {
 		})
 	}
 	return rects
+}
+
+// windowDragHeld reports whether the pointer is in a mod+button-1 drag. The
+// window manager starts a move by taking focus, and hiding on that blur would
+// abort the move before it begins.
+func windowDragHeld() bool {
+	if os.Getenv("WAYLAND_DISPLAY") != "" {
+		return false
+	}
+	s, err := loadX11Shape()
+	if err != nil {
+		return false
+	}
+	dpy := s.openDisplay(nil)
+	if dpy == 0 {
+		return false
+	}
+	defer s.closeDisplay(dpy)
+	root := s.defaultRoot(dpy)
+	if root == 0 {
+		return false
+	}
+	var rootReturn, childReturn uint64
+	var rootX, rootY, winX, winY int32
+	var mask uint32
+	if s.queryPointer(dpy, root, &rootReturn, &childReturn, &rootX, &rootY, &winX, &winY, &mask) == 0 {
+		return false
+	}
+	const (
+		button1Mask = 1 << 8
+		mod4Mask    = 1 << 6
+	)
+	return mask&(button1Mask|mod4Mask) == button1Mask|mod4Mask
 }

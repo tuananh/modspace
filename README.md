@@ -81,13 +81,17 @@ it and give the launcher window the focus when it first appears:
 ```i3
 # replace the default "$mod+space focus mode_toggle" binding
 bindsym $mod+space exec --no-startup-id cue
-for_window [class="^cue$"] focus
+for_window [class="^cue$"] floating enable, border none, focus
 ```
 
 `cue` is fetched from `PATH`; with `make install` that is `/usr/bin/cue`. If
 Cue is already running, the second launch hands the command to it and the
 running palette is shown; the focus rule is what keeps the first launch from
 being handed back to the window that was active before.
+
+i3's `floating_modifier $mod` (present in the default config) makes the
+floating palette movable: hold `$mod` and drag it with the left mouse
+button. Cue keeps that position when it is hidden and shown again.
 
 Or use the Makefile:
 
