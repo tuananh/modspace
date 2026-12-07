@@ -212,6 +212,9 @@ The commands that need a Linux counterpart (terminal, settings, screen
 locker, screenshot, suspend) are detected from the executables available
 on the machine.
 
+Planned next: clipboard history and emoji search, tracked in
+[TODO.md](TODO.md).
+
 X11 is the display server where the panel shape, global shortcut and panel
 behaviour are exercised. Wayland runs with the compositor's own panel and
 window shape. Mixed-DPI multi-monitor setups place the palette on the
