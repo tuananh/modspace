@@ -245,13 +245,20 @@ func pointerInWindow(win *mygo.Window) bool {
 	if s.getGeometry(dpy, xid, &root, &gx, &gy, &width, &height, &border, &depth) == 0 || width == 0 || height == 0 {
 		return false
 	}
+	// XGetGeometry's x/y are relative to the window manager's frame; ask
+	// for the screen position instead.
+	var ax, ay int32
+	var translated uint64
+	if s.translateCoordinates(dpy, xid, root, 0, 0, &ax, &ay, &translated) == 0 {
+		return false
+	}
 	var rootReturn, childReturn uint64
 	var rootX, rootY, winX, winY int32
 	var mask uint32
 	if s.queryPointer(dpy, root, &rootReturn, &childReturn, &rootX, &rootY, &winX, &winY, &mask) == 0 {
 		return false
 	}
-	return rootX >= gx && rootX < gx+int32(width) && rootY >= gy && rootY < gy+int32(height)
+	return rootX >= ax && rootX < ax+int32(width) && rootY >= ay && rootY < ay+int32(height)
 }
 
 // pointerButtonDown reports whether any mouse button is held.
