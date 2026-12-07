@@ -15,3 +15,6 @@ func pointerInWindow(*mygo.Window) bool { return false }
 
 // pointerButtonDown is false where the platform has no X11 pointer query.
 func pointerButtonDown() bool { return false }
+
+// windowPosition is unknown where the platform has no X11 pointer query.
+func windowPosition(*mygo.Window) (int, int, bool) { return 0, 0, false }

@@ -27,6 +27,10 @@ type config struct {
 	Usage     map[string]usage `json:"usage,omitempty"`
 	// Scale overrides the display-derived interface scale (0 picks it).
 	Scale float64 `json:"scale,omitempty"`
+	// Window position, saved when the palette is dismissed.
+	WindowX   int  `json:"windowX,omitempty"`
+	WindowY   int  `json:"windowY,omitempty"`
+	WindowSet bool `json:"windowSet,omitempty"`
 	// Seeded records that the first run suggested favorites, so removing
 	// every favorite does not bring them back.
 	Seeded bool `json:"seeded,omitempty"`

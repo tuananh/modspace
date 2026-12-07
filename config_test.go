@@ -26,6 +26,14 @@ func TestConfigRoundTrip(t *testing.T) {
 	if got.isFavorite("app:a") {
 		t.Error("app:a came back")
 	}
+	c.WindowX, c.WindowY, c.WindowSet = 120, 80, true
+	if err := c.save(); err != nil {
+		t.Fatal(err)
+	}
+	got = loadConfig(path)
+	if !got.WindowSet || got.WindowX != 120 || got.WindowY != 80 {
+		t.Fatalf("window position: %+v", got)
+	}
 }
 
 func TestFavoriteOrder(t *testing.T) {

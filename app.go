@@ -110,12 +110,13 @@ type launcher struct {
 	shortcut     string
 	settings     *mygo.Window
 	winW, winH   float32
-	positioned   bool
 
-	loadedAt   time.Time
-	loadingNow bool
-	quitting   bool
-	shownAt    time.Time
+	loadedAt         time.Time
+	loadingNow       bool
+	quitting         bool
+	shownAt          time.Time
+	frameDX, frameDY int
+	frameOffsetSet   bool
 
 	// Hooks, so a test can run the view and the actions without a window.
 	now            func() time.Time
@@ -967,6 +968,66 @@ func (l *launcher) takeFocusBack() {
 	})
 }
 
+// measureFrameOffset learns how far the window manager's frame moves the
+// content from the position Cue requested.
+func (l *launcher) measureFrameOffset(requestedX, requestedY int) {
+	l.after(120*time.Millisecond, func() {
+		if l.panel == nil || l.quitting {
+			return
+		}
+		l.panel.Update(func() {
+			if !l.panel.IsVisible() {
+				return
+			}
+			x, y, ok := windowPosition(l.panel)
+			if !ok {
+				return
+			}
+			l.frameDX, l.frameDY = x-requestedX, y-requestedY
+			l.frameOffsetSet = true
+		})
+	})
+}
+
+// saveWindowPosition records where the user left the palette.
+func (l *launcher) saveWindowPosition() {
+	if l.panel == nil {
+		return
+	}
+	x, y, ok := windowPosition(l.panel)
+	if !ok {
+		bounds := l.panel.Bounds()
+		if bounds.Width == 0 || bounds.Height == 0 {
+			return
+		}
+		x, y = bounds.X, bounds.Y
+	} else if l.frameOffsetSet {
+		// The saved value is the requested content position; the window
+		// manager adds its frame offset on top of it.
+		x -= l.frameDX
+		y -= l.frameDY
+	}
+	if l.cfg.WindowSet && l.cfg.WindowX == x && l.cfg.WindowY == y {
+		return
+	}
+	l.cfg.WindowX, l.cfg.WindowY = x, y
+	l.cfg.WindowSet = true
+	_ = l.cfg.save()
+}
+
+// positionVisible reports whether a saved top-left corner would still put
+// part of the palette on a connected display.
+func (l *launcher) positionVisible(x, y int) bool {
+	w, h := int(l.winW), int(l.winH)
+	for _, d := range mygo.Screen.Displays() {
+		b := d.Bounds
+		if x < b.X+b.Width && x+w > b.X && y < b.Y+b.Height && y+h > b.Y {
+			return true
+		}
+	}
+	return false
+}
+
 // show locates the palette on the display with the pointer and gives the
 // search field the keyboard.
 func (l *launcher) show() {
@@ -977,12 +1038,12 @@ func (l *launcher) show() {
 		l.input.Focus()
 		return
 	}
-	// Center the first time; after that keep where the user moved it.
-	if !l.positioned {
-		winX, winY := l.palettePosition()
-		l.panel.SetPosition(winX, winY)
-		l.positioned = true
+	winX, winY := l.palettePosition()
+	if l.cfg.WindowSet && l.positionVisible(l.cfg.WindowX, l.cfg.WindowY) {
+		winX, winY = l.cfg.WindowX, l.cfg.WindowY
 	}
+	l.panel.SetContentBounds(mygo.Rectangle{X: winX, Y: winY, Width: int(l.winW), Height: int(l.winH)})
+	l.measureFrameOffset(winX, winY)
 	l.query.Set("")
 	l.menu.Set(menuNone)
 	l.about.Set(false)
@@ -1011,6 +1072,7 @@ func (l *launcher) hide() {
 	l.settingsOpen.Set(false)
 	l.pending.Set(nil)
 	l.volumeOpen.Set(false)
+	l.saveWindowPosition()
 	if l.panel != nil {
 		l.panel.Hide()
 	}

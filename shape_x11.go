@@ -21,15 +21,16 @@ import (
 // window.
 
 type x11Shape struct {
-	openDisplay      func(name *byte) uintptr
-	closeDisplay     func(dpy uintptr) int32
-	shapeRects       func(dpy uintptr, dest uint64, kind int32, xOff, yOff int32, rects *xRectangle, n int32, op int32, ordering int32)
-	flush            func(dpy uintptr) int32
-	queryPointer     func(dpy uintptr, w uint64, rootReturn, childReturn *uint64, rootX, rootY, winX, winY *int32, mask *uint32) int32
-	defaultRoot      func(dpy uintptr) uint64
-	getGeometry      func(dpy uintptr, d uint64, root *uint64, x, y *int32, width, height, border *uint32, depth *uint32) int32
-	gtkNativeSurface func(native uintptr) uintptr
-	x11SurfaceXID    func(surface uintptr) uint64
+	openDisplay          func(name *byte) uintptr
+	closeDisplay         func(dpy uintptr) int32
+	shapeRects           func(dpy uintptr, dest uint64, kind int32, xOff, yOff int32, rects *xRectangle, n int32, op int32, ordering int32)
+	flush                func(dpy uintptr) int32
+	queryPointer         func(dpy uintptr, w uint64, rootReturn, childReturn *uint64, rootX, rootY, winX, winY *int32, mask *uint32) int32
+	translateCoordinates func(dpy uintptr, src, dst uint64, srcX, srcY int32, dstX, dstY *int32, child *uint64) int32
+	defaultRoot          func(dpy uintptr) uint64
+	getGeometry          func(dpy uintptr, d uint64, root *uint64, x, y *int32, width, height, border *uint32, depth *uint32) int32
+	gtkNativeSurface     func(native uintptr) uintptr
+	x11SurfaceXID        func(surface uintptr) uint64
 }
 
 type xRectangle struct {
@@ -76,6 +77,7 @@ func loadX11Shape() (*x11Shape, error) {
 			!bind(&s.flush, xlib, "XFlush") ||
 			!bind(&s.getGeometry, xlib, "XGetGeometry") ||
 			!bind(&s.queryPointer, xlib, "XQueryPointer") ||
+			!bind(&s.translateCoordinates, xlib, "XTranslateCoordinates") ||
 			!bind(&s.defaultRoot, xlib, "XDefaultRootWindow") ||
 			!bind(&s.shapeRects, xext, "XShapeCombineRectangles") ||
 			!bind(&s.gtkNativeSurface, gtk, "gtk_native_get_surface") ||
@@ -278,4 +280,43 @@ func pointerButtonDown() bool {
 	}
 	const buttons = (1 << 8) | (1 << 9) | (1 << 10) | (1 << 11) | (1 << 12)
 	return mask&buttons != 0
+}
+
+// windowPosition returns the window's actual top-left on the screen. GTK's
+// reported bounds do not follow a window the window manager moves itself.
+func windowPosition(win *mygo.Window) (int, int, bool) {
+	if win == nil || os.Getenv("WAYLAND_DISPLAY") != "" {
+		return 0, 0, false
+	}
+	s, err := loadX11Shape()
+	if err != nil {
+		return 0, 0, false
+	}
+	native := win.NativeHandle()
+	if native == 0 {
+		return 0, 0, false
+	}
+	surface := s.gtkNativeSurface(native)
+	if surface == 0 {
+		return 0, 0, false
+	}
+	xid := s.x11SurfaceXID(surface)
+	if xid == 0 {
+		return 0, 0, false
+	}
+	dpy := s.openDisplay(nil)
+	if dpy == 0 {
+		return 0, 0, false
+	}
+	defer s.closeDisplay(dpy)
+	root := s.defaultRoot(dpy)
+	if root == 0 {
+		return 0, 0, false
+	}
+	var x, y int32
+	var child uint64
+	if s.translateCoordinates(dpy, xid, root, 0, 0, &x, &y, &child) == 0 {
+		return 0, 0, false
+	}
+	return int(x), int(y), true
 }

@@ -40,7 +40,9 @@ well under a second.
   screenshot permission.
 - **Native desktop integration**: a global shortcut, a panel above every
   window and out of the taskbar, open-at-login through XDG autostart, and a
-  tray icon where a notification-area host exists.
+  tray icon where a notification-area host exists. The palette remembers
+  where you moved it, across restarts too, and recenters only if that spot
+  is no longer on a display.
 
 ## Requirements
 
@@ -166,6 +168,7 @@ while Cue is not running.
 - `scale` enlarges the palette (`1`, or absent, is 100%; `1.25` is 125%).
 - `seeded` records that the first run suggested favorites, so removing
   them all does not bring them back.
+- `windowX`, `windowY` and `windowSet` store the palette's last position.
 
 **Preferences** also has buttons to open the config file, reset the learned
 usage, and quit Cue.

@@ -29,6 +29,7 @@ func main() {
 	})
 	mygo.App.OnBeforeQuit(func(*mygo.QuitEvent) {
 		if l != nil {
+			l.saveWindowPosition()
 			l.quitting = true
 		}
 	})
