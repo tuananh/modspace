@@ -1,0 +1,251 @@
+package main
+
+import (
+	"path/filepath"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/egoist/mygo"
+	"github.com/egoist/mygo/ui"
+)
+
+func testLauncher(t *testing.T) (*launcher, *config, *ui.Tester) {
+	t.Helper()
+	cfg := defaultConfig()
+	cfg.path = filepath.Join(t.TempDir(), "config.json")
+	cfg.Favorites = []string{"app:/apps/firefox.desktop"}
+	d := mygo.Display{WorkArea: mygo.Rectangle{Width: 3840, Height: 2160}, ScaleFactor: 1}
+	m := newPaletteMetrics(newMetrics(d, 0))
+	l := newLauncher(cfg, m, newLook(m), d)
+	l.winW, l.winH = m.panelW, m.panelH
+	var launched []string
+	l.launchApp = func(app mygo.InstalledApp) error {
+		launched = append(launched, app.Name)
+		return nil
+	}
+	l.openExternal = func(url string) error { return nil }
+	l.openPath = func(path string) error { return nil }
+	l.notify = func(title, body string) {}
+	l.after = func(time.Duration, func()) {}
+	l.onHide = func() { launched = append(launched, "--hidden") }
+	l.systemPoweroff = func() error { return nil }
+	l.systemReboot = func() error { return nil }
+	l.systemLogout = func() error { return nil }
+	loginOn := false
+	l.openAtLogin = func() bool { return loginOn }
+	l.setOpenAtLogin = func(v bool) error { loginOn = v; return nil }
+	apps := []mygo.InstalledApp{
+		{Name: "Code - OSS", ID: "code-oss.desktop", Path: "/apps/code-oss.desktop"},
+		{Name: "Firefox", ID: "firefox.desktop", Path: "/apps/firefox.desktop"},
+		{Name: "Peek", ID: "peek.desktop", Path: "/apps/peek.desktop"},
+	}
+	entries := appEntries(apps)
+	entries = append(entries, l.commands...)
+	l.entries.Set(entries)
+	l.favorites.Set([]string{"app:/apps/firefox.desktop"})
+	l.loading.Set(false)
+	tt := ui.NewTester(l.view, l.winW, l.winH)
+	tt.Frame()
+	t.Cleanup(func() {
+		if u := tt.Untracked(); len(u) > 0 {
+			t.Errorf("signals read outside a binding: %v", u)
+		}
+	})
+	_ = launched
+	return l, cfg, tt
+}
+
+func TestViewSearchAndOpen(t *testing.T) {
+	l, _, tt := testLauncher(t)
+	var launched []string
+	l.launchApp = func(app mygo.InstalledApp) error {
+		launched = append(launched, app.Name)
+		return nil
+	}
+	if !tt.HasText("Favorites") || !tt.HasText("Firefox") {
+		t.Fatalf("empty state texts: %v", tt.Texts())
+	}
+	if err := tt.Focus("Search apps and commands"); err != nil {
+		t.Fatal(err)
+	}
+	tt.Type("code")
+	tt.Frame()
+	if !tt.HasText("Code - OSS") {
+		t.Fatalf("no result: %v", tt.Texts())
+	}
+	if tt.HasText("Peek") {
+		t.Fatalf("Peek leaked into results: %v", tt.Texts())
+	}
+	tt.Key(0, ui.KeyEnter)
+	tt.Frame()
+	if len(launched) != 1 || launched[0] != "Code - OSS" {
+		t.Fatalf("launched %v", launched)
+	}
+	if l.cfg.frecency("app:/apps/code-oss.desktop", l.now()) == 0 {
+		t.Error("opening did not record usage")
+	}
+}
+
+func TestViewEscapeClearsThenHides(t *testing.T) {
+	l, _, tt := testLauncher(t)
+	if err := tt.Focus("Search apps and commands"); err != nil {
+		t.Fatal(err)
+	}
+	tt.Type("fire")
+	tt.Frame()
+	tt.Key(0, ui.KeyEscape)
+	tt.Frame()
+	if got := l.query.Peek(); got != "" {
+		t.Fatalf("Escape left %q", got)
+	}
+	tt.Key(0, ui.KeyEscape)
+	tt.Frame()
+}
+
+func TestViewArrowChoice(t *testing.T) {
+	l, _, tt := testLauncher(t)
+	if l.chosen.Peek() == "" {
+		t.Fatal("nothing chosen")
+	}
+	first := l.chosen.Peek()
+	tt.Key(0, ui.KeyDown)
+	tt.Frame()
+	if l.chosen.Peek() == first {
+		t.Errorf("Down did not move from %q", first)
+	}
+	tt.Key(0, ui.KeyUp)
+	tt.Frame()
+	if l.chosen.Peek() != first {
+		t.Errorf("Up did not return to %q (got %q)", first, l.chosen.Peek())
+	}
+}
+
+func TestViewFavoriteToggle(t *testing.T) {
+	l, cfg, tt := testLauncher(t)
+	if err := tt.Focus("Search apps and commands"); err != nil {
+		t.Fatal(err)
+	}
+	l.toggleFavorite()
+	tt.Frame()
+	// The first row is Firefox, already a favorite: the toggle removes it.
+	if cfg.isFavorite("app:/apps/firefox.desktop") {
+		t.Fatal("favorite was not removed")
+	}
+	if len(l.favorites.Peek()) != 0 {
+		t.Fatalf("favorites signal was not updated: %v", l.favorites.Peek())
+	}
+}
+
+func TestViewSettingsScreen(t *testing.T) {
+	l, _, tt := testLauncher(t)
+	tt.Key(ui.Ctrl, ui.KeyP)
+	tt.Frame()
+	if !tt.HasText("Show Cue") || !tt.HasText("Open at Login") {
+		t.Fatalf("no settings screen: %v", tt.Texts())
+	}
+	if !l.settingsOpen.Peek() {
+		t.Fatal("settings signal is not set")
+	}
+	l.escape()
+	tt.Frame()
+	if l.settingsOpen.Peek() {
+		t.Fatal("escape did not clear settingsOpen")
+	}
+	if tt.HasText("Show Cue") {
+		t.Fatalf("escape did not close settings: %v", tt.Texts())
+	}
+	if !tt.HasText("Favorites") {
+		t.Fatalf("launcher did not come back: %v", tt.Texts())
+	}
+}
+
+func TestViewActionsMenu(t *testing.T) {
+	l, _, tt := testLauncher(t)
+	tt.Key(ui.Ctrl, ui.KeyK)
+	tt.Frame()
+	if !tt.HasText("Copy Name") || !tt.HasText("Show in File Manager") {
+		t.Fatalf("menu: %v", tt.Texts())
+	}
+	if l.menu.Peek() != menuActions {
+		t.Fatal("menu is not open")
+	}
+	tt.Key(0, ui.KeyEscape)
+	tt.Frame()
+	if l.menu.Peek() != menuNone {
+		t.Fatal("Escape did not close the menu")
+	}
+}
+
+func TestQuickWebAppearsWithQuery(t *testing.T) {
+	_, _, tt := testLauncher(t)
+	if tt.HasText("Quick Web") {
+		t.Fatal("Quick Web shown for the empty query")
+	}
+	if err := tt.Focus("Search apps and commands"); err != nil {
+		t.Fatal(err)
+	}
+	tt.Type("term")
+	tt.Frame()
+	if !strings.Contains(strings.Join(tt.Texts(), "\n"), "Quick Web") {
+		t.Fatalf("no Quick Web: %v", tt.Texts())
+	}
+}
+
+func TestViewSystemConfirmation(t *testing.T) {
+	l, _, tt := testLauncher(t)
+	l.after = func(_ time.Duration, fn func()) { fn() }
+	ran := ""
+	l.systemReboot = func() error { ran = "reboot"; return nil }
+	if err := tt.Focus("Search apps and commands"); err != nil {
+		t.Fatal(err)
+	}
+	tt.Type("reboot")
+	tt.Frame()
+	tt.Key(0, ui.KeyEnter)
+	tt.Frame()
+	if l.pending.Peek() == nil {
+		t.Fatal("restart did not ask for confirmation")
+	}
+	if !tt.HasText("Restart this computer?") {
+		t.Fatalf("no confirmation card: %v", tt.Texts())
+	}
+	if ran != "" {
+		t.Fatal("restart ran before confirmation")
+	}
+	if l.cfg.frecency("cmd:restart", l.now()) != 0 {
+		t.Fatal("an unconfirmed command was counted as used")
+	}
+	tt.Key(0, ui.KeyEnter)
+	tt.Frame()
+	if ran != "reboot" {
+		t.Fatalf("confirm ran %q", ran)
+	}
+	if l.pending.Peek() != nil {
+		t.Fatal("confirmation stayed open")
+	}
+}
+
+func TestViewSystemCancel(t *testing.T) {
+	l, _, tt := testLauncher(t)
+	power := false
+	l.systemPoweroff = func() error { power = true; return nil }
+	if err := tt.Focus("Search apps and commands"); err != nil {
+		t.Fatal(err)
+	}
+	tt.Type("shutdown")
+	tt.Frame()
+	tt.Key(0, ui.KeyEnter)
+	tt.Frame()
+	if l.pending.Peek() == nil {
+		t.Fatal("shutdown did not ask for confirmation")
+	}
+	tt.Key(0, ui.KeyEscape)
+	tt.Frame()
+	if l.pending.Peek() != nil {
+		t.Fatal("Escape did not cancel")
+	}
+	if power {
+		t.Fatal("shutdown ran after cancel")
+	}
+}

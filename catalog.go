@@ -1,0 +1,515 @@
+package main
+
+import (
+	"log"
+	"os"
+	"slices"
+	"sort"
+	"strings"
+	"time"
+
+	"github.com/egoist/mygo"
+	"github.com/egoist/mygo/ui"
+)
+
+// kind is what a launcher row is. It names the trailing label, the section
+// an empty query groups it under, and how activation works.
+type kind int
+
+const (
+	kindApp kind = iota
+	kindCommand
+)
+
+// entry is one row of the launcher: an installed application, one of
+// Cue's commands, or a query-driven fallback such as opening a pasted URL.
+type entry struct {
+	id       string
+	kind     kind
+	name     string
+	subtitle string
+
+	// Applications.
+	appID string
+	path  string
+
+	// Commands and fallbacks.
+	glyph *ui.SVG
+	tint  tint
+	run   func() error
+
+	// Search terms beyond the name.
+	keywords []string
+	icon     *ui.Bitmap
+
+	// keepOpen commands act inside the palette and do not dismiss it.
+	keepOpen bool
+}
+
+func (e entry) isApp() bool { return e.kind == kindApp }
+
+// launcherSection is a titled group of rows. The palette draws these in
+// order and flattens them for keyboard selection.
+type launcherSection struct {
+	id      string
+	title   string
+	entries []entry
+}
+
+// appEntries turns installed applications into rows, sorted by name. Icons
+// are attached later, as they decode, so the list can appear without them.
+func appEntries(apps []mygo.InstalledApp) []entry {
+	out := make([]entry, 0, len(apps))
+	seenPath := map[string]bool{}
+	for _, app := range apps {
+		if app.Path == "" || seenPath[app.Path] {
+			continue
+		}
+		name := strings.TrimSpace(app.Name)
+		if name == "" {
+			continue
+		}
+		id := strings.TrimSuffix(app.ID, ".desktop")
+		if isCueItself(app) {
+			continue
+		}
+		seenPath[app.Path] = true
+		keywords := []string{id, strings.ReplaceAll(id, ".", " ")}
+		if i := strings.LastIndex(id, "."); i >= 0 {
+			keywords = append(keywords, id[i+1:])
+		}
+		out = append(out, entry{
+			id:       "app:" + app.Path,
+			kind:     kindApp,
+			name:     name,
+			subtitle: "Application",
+			appID:    app.ID,
+			path:     app.Path,
+			keywords: keywords,
+		})
+	}
+	sort.SliceStable(out, func(i, j int) bool { return lessName(out[i], out[j]) })
+	return out
+}
+
+// isCueItself keeps a packaged Cue out of its own results.
+func isCueItself(app mygo.InstalledApp) bool {
+	id := strings.ToLower(app.ID)
+	name := strings.ToLower(strings.TrimSpace(app.Name))
+	return strings.Contains(id, "dev.cue.launcher") || strings.Contains(id, "cue.desktop") ||
+		(name == "cue" && strings.Contains(strings.ToLower(app.Path), "cue"))
+}
+
+// loadIcons fills in the application icons, keeping the rows that already
+// have one. It runs off the main thread; Shell.FileIcon hops to the main
+// thread for each icon.
+func (l *launcher) loadIcons(entries []entry) []entry {
+	scale := l.displayScale
+	if scale < 1 {
+		scale = 1
+	}
+	px := int(float64(l.metrics.rowIcon)*float64(scale)*1.25 + 0.5)
+	out := append([]entry(nil), entries...)
+	for i := range out {
+		if out[i].kind != kindApp {
+			continue
+		}
+		if l.iconCache[out[i].path] != nil {
+			out[i].icon = l.iconCache[out[i].path]
+			continue
+		}
+		data, err := mygo.Shell.FileIcon(out[i].path, px)
+		if err != nil {
+			continue
+		}
+		bitmap, err := ui.DecodeBitmap(data)
+		if err != nil {
+			continue
+		}
+		l.iconCache[out[i].path] = bitmap
+		out[i].icon = bitmap
+	}
+	return out
+}
+
+// commandEntries is Cue's own command set: system actions, settings and the
+// launcher itself.
+func (l *launcher) commandEntries() []entry {
+	home, _ := os.UserHomeDir()
+	return []entry{
+		{
+			id: "cmd:terminal", kind: kindCommand, name: "Open Terminal", subtitle: "Command",
+			glyph: glyphTerminal, tint: tintGreen,
+			keywords: []string{"shell", "console", "kitty", "alacritty", "foot", "gnome terminal", "konsole"},
+			run:      l.openTerminal,
+		},
+		{
+			id: "cmd:files", kind: kindCommand, name: "Open Files", subtitle: "Command",
+			glyph: glyphFolder, tint: tintBlue,
+			keywords: []string{"home", "folder", "nautilus", "thunar", "dolphin", "file manager"},
+			run: func() error {
+				if home == "" {
+					return os.ErrNotExist
+				}
+				return mygo.Shell.OpenPath(home)
+			},
+		},
+		{
+			id: "cmd:settings", kind: kindCommand, name: "System Settings", subtitle: "Command",
+			glyph: glyphGear, tint: tintGray,
+			keywords: []string{"control center", "gnome control center", "preferences", "settings"},
+			run:      l.openSystemSettings,
+		},
+		{
+			id: "cmd:lock", kind: kindCommand, name: "Lock Screen", subtitle: "Command",
+			glyph: glyphLock, tint: tintOrange,
+			keywords: []string{"lock", "screensaver", "loginctl", "i3lock", "swaylock"},
+			run:      l.lockScreen,
+		},
+		{
+			id: "cmd:logout", kind: kindCommand, name: "Log Out", subtitle: "Command",
+			glyph: glyphLogout, tint: tintOrange,
+			keywords: []string{"logout", "log out", "sign out", "exit session", "leave"},
+			keepOpen: true,
+			run: func() error {
+				l.pending.Set(&confirmRequest{
+					title:       "Log out of this session?",
+					body:        "All applications will close, and you will return to the login screen.",
+					action:      "Log Out",
+					glyph:       glyphLogout,
+					tint:        tintOrange,
+					destructive: true,
+					run:         l.systemLogout,
+				})
+				return nil
+			},
+		},
+		{
+			id: "cmd:restart", kind: kindCommand, name: "Restart", subtitle: "Command",
+			glyph: glyphRefresh, tint: tintOrange,
+			keywords: []string{"restart", "reboot", "reset", "power cycle"},
+			keepOpen: true,
+			run: func() error {
+				l.pending.Set(&confirmRequest{
+					title:       "Restart this computer?",
+					body:        "All running applications will close. Unsaved work may be lost.",
+					action:      "Restart",
+					glyph:       glyphRefresh,
+					tint:        tintOrange,
+					destructive: true,
+					run:         l.systemReboot,
+				})
+				return nil
+			},
+		},
+		{
+			id: "cmd:shutdown", kind: kindCommand, name: "Shut Down", subtitle: "Command",
+			glyph: glyphPower, tint: tintRed,
+			keywords: []string{"shutdown", "shut down", "power off", "poweroff", "halt", "turn off"},
+			keepOpen: true,
+			run: func() error {
+				l.pending.Set(&confirmRequest{
+					title:       "Shut down this computer?",
+					body:        "All running applications will close. Unsaved work may be lost.",
+					action:      "Shut Down",
+					glyph:       glyphPower,
+					tint:        tintRed,
+					destructive: true,
+					run:         l.systemPoweroff,
+				})
+				return nil
+			},
+		},
+		{
+			id: "cmd:suspend", kind: kindCommand, name: "Suspend", subtitle: "Command",
+			glyph: glyphMoon, tint: tintIndigo,
+			keywords: []string{"sleep", "suspend", "systemctl"},
+			run:      l.suspend,
+		},
+		{
+			id: "cmd:screenshot", kind: kindCommand, name: "Take Screenshot", subtitle: "Command",
+			glyph: glyphCamera, tint: tintPurple,
+			keywords: []string{"screenshot", "screen capture", "grim", "import", "snip"},
+			run:      l.takeScreenshot,
+		},
+		{
+			id: "cmd:preferences", kind: kindCommand, name: "Cue Preferences", subtitle: "Command",
+			glyph: glyphSliders, tint: tintSlate,
+			keywords: []string{"settings", "preferences", "shortcut", "hotkey", "login", "options"},
+			keepOpen: true,
+			run: func() error {
+				l.openSettings()
+				return nil
+			},
+		},
+		{
+			id: "cmd:reload", kind: kindCommand, name: "Reload Applications", subtitle: "Command",
+			glyph: glyphRefresh, tint: tintTeal,
+			keywords: []string{"refresh", "rescan", "reload", "apps"},
+			keepOpen: true,
+			run: func() error {
+				l.reloadApps(true)
+				return nil
+			},
+		},
+		{
+			id: "cmd:about", kind: kindCommand, name: "About Cue", subtitle: "Command",
+			glyph: glyphInfo, tint: tintSky,
+			keywords: []string{"about", "version", "info", "cue"},
+			keepOpen: true,
+			run: func() error {
+				l.about.Set(true)
+				return nil
+			},
+		},
+		{
+			id: "cmd:quit", kind: kindCommand, name: "Quit Cue", subtitle: "Command",
+			glyph: glyphPower, tint: tintRed,
+			keywords: []string{"quit", "exit", "close"},
+			run: func() error {
+				mygo.App.Quit()
+				return nil
+			},
+		},
+	}
+}
+
+// buildSections lays out what the palette shows for a query: Favorites and
+// Suggestions for the empty field, per-kind sections below them, one
+// Results section while searching, and the query's own fallbacks.
+func buildSections(all []entry, query string, favoritesKeys []string, cfg *config, now time.Time) []launcherSection {
+	q := strings.TrimSpace(query)
+	if q != "" {
+		results := rank(all, q, cfg, now)
+		if len(results) > 60 {
+			results = results[:60]
+		}
+		var sections []launcherSection
+		if len(results) > 0 {
+			sections = append(sections, launcherSection{id: "results", title: "Results", entries: results})
+		}
+		if fallbacks := fallbackEntries(q); len(fallbacks) > 0 {
+			sections = append(sections, launcherSection{id: "fallbacks", title: "Use “" + q + "”", entries: fallbacks})
+		}
+		return sections
+	}
+
+	var favorites, suggestions, apps, commands []entry
+	byID := make(map[string]entry, len(all))
+	for _, e := range all {
+		byID[e.id] = e
+		switch e.kind {
+		case kindApp:
+			apps = append(apps, e)
+		case kindCommand:
+			commands = append(commands, e)
+		}
+	}
+	for _, id := range favoritesKeys {
+		if e, ok := byID[id]; ok {
+			favorites = append(favorites, e)
+		}
+	}
+	sort.SliceStable(apps, func(i, j int) bool { return lessName(apps[i], apps[j]) })
+	sort.SliceStable(commands, func(i, j int) bool { return lessName(commands[i], commands[j]) })
+
+	// Suggestions mix ordinary applications the user is likely to want with
+	// two commands, so a first run still offers something to do beyond the
+	// alphabetical app list. Used apps come first, then the well-known ones,
+	// and only then the rest.
+	used := func(e entry) bool {
+		if slices.Contains(favoritesKeys, e.id) {
+			return true
+		}
+		return slices.ContainsFunc(suggestions, func(s entry) bool { return s.id == e.id })
+	}
+	for _, e := range byFrecency(apps, cfg, now) {
+		if len(suggestions) >= 2 {
+			break
+		}
+		if used(e) || cfg.frecency(e.id, now) == 0 {
+			continue
+		}
+		suggestions = append(suggestions, e)
+	}
+	for _, want := range []string{"kitty", "alacritty", "ghostty", "terminal", "konsole", "wezterm", "foot", "pcman file manager", "nautilus", "thunar", "dolphin", "files", "discord", "slack", "spotify", "steam", "code", "gimp", "libreoffice", "mpv", "vlc"} {
+		if len(suggestions) >= 3 {
+			break
+		}
+		for _, e := range apps {
+			if used(e) {
+				continue
+			}
+			lower := strings.ToLower(e.name)
+			if strings.Contains(lower, want) {
+				suggestions = append(suggestions, e)
+				break
+			}
+		}
+	}
+	for _, e := range apps {
+		if len(suggestions) >= 3 {
+			break
+		}
+		if !used(e) {
+			suggestions = append(suggestions, e)
+		}
+	}
+	commandPicks := 0
+	for _, id := range []string{"cmd:terminal", "cmd:settings", "cmd:lock", "cmd:screenshot", "cmd:files"} {
+		if commandPicks >= 2 {
+			break
+		}
+		for _, e := range commands {
+			if e.id == id && !used(e) {
+				suggestions = append(suggestions, e)
+				commandPicks++
+				break
+			}
+		}
+	}
+
+	// A row appears in one section only: Favorites and Suggestions are
+	// shortcuts, and the long lists below hold what they leave.
+	shown := map[string]bool{}
+	for _, e := range favorites {
+		shown[e.id] = true
+	}
+	for _, e := range suggestions {
+		shown[e.id] = true
+	}
+	restApps := make([]entry, 0, len(apps))
+	for _, e := range apps {
+		if !shown[e.id] {
+			restApps = append(restApps, e)
+		}
+		shown[e.id] = true
+	}
+	restCommands := make([]entry, 0, len(commands))
+	for _, e := range commands {
+		if !shown[e.id] {
+			restCommands = append(restCommands, e)
+		}
+	}
+
+	var sections []launcherSection
+	if len(favorites) > 0 {
+		sections = append(sections, launcherSection{id: "favorites", title: "Favorites", entries: favorites})
+	}
+	if len(suggestions) > 0 {
+		sections = append(sections, launcherSection{id: "suggestions", title: "Suggestions", entries: suggestions})
+	}
+	if len(restApps) > 0 {
+		sections = append(sections, launcherSection{id: "applications", title: "Applications", entries: restApps})
+	}
+	if len(restCommands) > 0 {
+		sections = append(sections, launcherSection{id: "commands", title: "Commands", entries: restCommands})
+	}
+	return sections
+}
+
+// listRow is one visual row of the palette: a section header, or an entry.
+// The whole palette is one keyed For over these, so rows that stop matching
+// a query disappear cleanly instead of lingering as stale elements.
+type listRow struct {
+	key    string
+	header bool
+	title  string
+	entry  entry
+}
+
+func buildRows(sections []launcherSection) []listRow {
+	var rows []listRow
+	for _, sec := range sections {
+		if sec.title != "" {
+			rows = append(rows, listRow{key: "h:" + sec.id, header: true, title: sec.title})
+		}
+		for _, e := range sec.entries {
+			rows = append(rows, listRow{key: e.id, entry: e})
+		}
+	}
+	return rows
+}
+
+func rowsEqual(a, b []listRow) bool {
+	if len(a) != len(b) {
+		return false
+	}
+	for i := range a {
+		if a[i].key != b[i].key || a[i].header != b[i].header || a[i].title != b[i].title {
+			return false
+		}
+		if !a[i].header {
+			ea, eb := a[i].entry, b[i].entry
+			if ea.name != eb.name || ea.subtitle != eb.subtitle || ea.path != eb.path {
+				return false
+			}
+		}
+	}
+	return true
+}
+
+// fallbackEntries are the rows a query itself supplies: an address to open,
+// or the search engine. They exist only while the query does.
+func fallbackEntries(query string) []entry {
+	var out []entry
+	if u, ok := detectURL(query); ok {
+		out = append(out, entry{
+			id:       "url:" + u,
+			kind:     kindCommand,
+			name:     "Open " + u,
+			subtitle: "Link",
+			glyph:    glyphGlobe,
+			tint:     tintSky,
+			keywords: []string{"open", "url", "browser", "link"},
+			run:      func() error { return mygo.Shell.OpenExternal(u) },
+		})
+	}
+	q := strings.TrimSpace(query)
+	if q != "" {
+		out = append(out, entry{
+			id:       "web:" + q,
+			kind:     kindCommand,
+			name:     "Search the Web for “" + q + "”",
+			subtitle: "Search",
+			glyph:    glyphGlobe,
+			tint:     tintBlue,
+			keywords: []string{"search", "web", "browser", "google", "duckduckgo"},
+			run:      func() error { return mygo.Shell.OpenExternal(webSearchURL(q)) },
+		})
+	}
+	return out
+}
+
+// flatten returns the selectable rows of sections in visual order.
+func flatten(sections []launcherSection) []entry {
+	var out []entry
+	for _, sec := range sections {
+		out = append(out, sec.entries...)
+	}
+	return out
+}
+
+// sectionsEqual compares what the view draws, not the closures inside.
+func sectionsEqual(a, b []launcherSection) bool {
+	if len(a) != len(b) {
+		return false
+	}
+	for i := range a {
+		if a[i].id != b[i].id || a[i].title != b[i].title || len(a[i].entries) != len(b[i].entries) {
+			return false
+		}
+		for j := range a[i].entries {
+			ea, eb := a[i].entries[j], b[i].entries[j]
+			if ea.id != eb.id || ea.name != eb.name || ea.subtitle != eb.subtitle || ea.path != eb.path {
+				return false
+			}
+		}
+	}
+	return true
+}
+
+// logf is log.Printf with Cue's prefix.
+func logf(format string, args ...any) {
+	log.Printf("cue: "+format, args...)
+}

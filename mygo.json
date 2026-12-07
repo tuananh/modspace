@@ -1,0 +1,17 @@
+{
+  "name": "Cue",
+  "slug": "cue",
+  "identifier": "dev.cue.launcher",
+  "version": "0.1.0",
+  "license": "AGPL-3.0",
+  "copyright": "\u00a9 2026 Cue contributors",
+  "out": "build",
+  "linux": {
+    "comment": "A fast Linux application launcher for apps and system commands",
+    "categories": [
+      "Utility"
+    ],
+    "webview": false,
+    "command": "cue"
+  }
+}

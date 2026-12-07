@@ -1,0 +1,1231 @@
+package main
+
+import (
+	"bytes"
+	"errors"
+	"fmt"
+	"image"
+	"image/color"
+	"image/draw"
+	"image/png"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"strings"
+	"time"
+
+	"github.com/egoist/mygo"
+	"github.com/egoist/mygo/plugins/glass"
+	s "github.com/egoist/mygo/style"
+	"github.com/egoist/mygo/ui"
+)
+
+const (
+	appName    = "Cue"
+	appVersion = "0.1.0"
+)
+
+// menuKind is which of the palette's pop-over menus is open.
+type menuKind int
+
+const (
+	menuNone menuKind = iota
+	menuActions
+	menuOptions
+)
+
+// menuItem is a row of the Actions or Options menu.
+type menuItem struct {
+	label    string
+	shortcut string
+	glyph    *ui.SVG
+	checked  bool
+	disabled bool
+	run      func()
+}
+
+// toast is a transient message pill above the footer.
+type toast struct {
+	text string
+	tone toastTone
+}
+
+type toastTone int
+
+const (
+	toastPlain toastTone = iota
+	toastSuccess
+	toastError
+)
+
+// confirmRequest is a command that changes the session and asks first.
+type confirmRequest struct {
+	title       string
+	body        string
+	action      string
+	glyph       *ui.SVG
+	tint        tint
+	destructive bool
+	run         func() error
+}
+
+// launcher is the app: the palette window and all of its state. Everything
+// here is read and changed on the main thread, except a background app scan,
+// which hands its result back through Window.Update.
+type launcher struct {
+	panel   *mygo.Window
+	tray    *mygo.Tray
+	cfg     *config
+	metrics paletteMetrics
+	look    *look
+	display mygo.Display
+
+	entries      *ui.Signal[[]entry]
+	query        *ui.Signal[string]
+	loading      *ui.Signal[bool]
+	favorites    *ui.Signal[[]string]
+	chosen       *ui.Signal[string]
+	usageRev     *ui.Signal[int]
+	menu         *ui.Signal[menuKind]
+	menuIndex    *ui.Signal[int]
+	about        *ui.Signal[bool]
+	settingsOpen *ui.Signal[bool]
+	pending      *ui.Signal[*confirmRequest]
+	toastMsg     *ui.Signal[*toast]
+
+	sections  *ui.Memo[[]launcherSection]
+	rows      *ui.Memo[[]listRow]
+	input     ui.Element
+	scroll    *ui.ScrollState
+	viewReady bool
+
+	displayScale float64
+	rowEls       map[string]ui.Element
+	iconCache    map[string]*ui.Bitmap
+	commands     []entry
+	menuItems    []menuItem
+	shortcut     string
+	settings     *mygo.Window
+	winW, winH   float32
+
+	loadedAt   time.Time
+	loadingNow bool
+	quitting   bool
+	shownAt    time.Time
+
+	// Hooks, so a test can run the view and the actions without a window.
+	now            func() time.Time
+	launchApp      func(mygo.InstalledApp) error
+	openExternal   func(string) error
+	openPath       func(string) error
+	openAtLogin    func() bool
+	setOpenAtLogin func(bool) error
+	systemPoweroff func() error
+	systemReboot   func() error
+	systemLogout   func() error
+	notify         func(title, body string)
+	after          func(time.Duration, func())
+	onHide         func()
+}
+
+func newLauncher(cfg *config, m paletteMetrics, lk *look, d mygo.Display) *launcher {
+	l := &launcher{
+		cfg:            cfg,
+		metrics:        m,
+		look:           lk,
+		display:        d,
+		entries:        ui.NewSignalFunc[[]entry]([]entry{}, nil),
+		query:          ui.NewSignal(""),
+		loading:        ui.NewSignal(true),
+		favorites:      ui.NewSignalFunc[[]string](append([]string(nil), cfg.Favorites...), nil),
+		chosen:         ui.NewSignal(""),
+		usageRev:       ui.NewSignal(0),
+		menu:           ui.NewSignal(menuNone),
+		menuIndex:      ui.NewSignal(0),
+		about:          ui.NewSignal(false),
+		settingsOpen:   ui.NewSignal(false),
+		pending:        ui.NewSignal[*confirmRequest](nil),
+		toastMsg:       ui.NewSignal[*toast](nil),
+		rowEls:         map[string]ui.Element{},
+		iconCache:      map[string]*ui.Bitmap{},
+		now:            time.Now,
+		launchApp:      mygo.Shell.LaunchApp,
+		openExternal:   mygo.Shell.OpenExternal,
+		openPath:       mygo.Shell.OpenPath,
+		openAtLogin:    mygo.App.OpenAtLogin,
+		setOpenAtLogin: mygo.App.SetOpenAtLogin,
+		after:          func(d time.Duration, fn func()) { time.AfterFunc(d, fn) },
+	}
+	l.displayScale = d.ScaleFactor
+	l.systemPoweroff = l.powerOff
+	l.systemReboot = l.reboot
+	l.systemLogout = l.logOut
+	l.commands = l.commandEntries()
+	l.winW = m.panelW
+	l.winH = m.panelH
+	return l
+}
+
+// view builds the palette. It runs once as the window opens.
+func (l *launcher) view() {
+	c := ui.Current()
+	c.SetTheme(ui.DarkTheme())
+	l.viewReady = true
+	l.sections = ui.NewMemoFunc(func() []launcherSection {
+		l.usageRev.Get() // recompute as usage changes
+		return buildSections(l.entries.Get(), l.query.Get(), l.favorites.Get(), l.cfg, l.now())
+	}, sectionsEqual)
+	l.rows = ui.NewMemoFunc(func() []listRow { return buildRows(l.sections.Get()) }, rowsEqual)
+	l.scroll = ui.NewScrollState()
+
+	ui.WatchFunc(l.query.Get, func(q, prev string) {
+		if q != prev {
+			l.menu.Set(menuNone)
+			l.land()
+		}
+	}, func(a, b string) bool { return a == b })
+	ui.WatchFunc(l.sections.Get, func(secs, _ []launcherSection) {
+		flat := flatten(secs)
+		if len(flat) == 0 {
+			l.chosen.Set("")
+			return
+		}
+		if !containsEntry(flat, l.chosen.Peek()) {
+			l.chosen.Set(flat[0].id)
+		}
+	}, sectionsEqual)
+
+	ui.Shortcut(0, ui.KeyEscape, l.escape)
+	ui.Shortcut(0, ui.KeyDown, func() { l.move(1) })
+	ui.Shortcut(0, ui.KeyUp, func() { l.move(-1) })
+	ui.Shortcut(0, ui.KeyEnter, l.enter)
+	ui.Shortcut(ui.Ctrl, ui.KeyK, l.toggleActions)
+	ui.Shortcut(ui.Ctrl, ui.KeyComma, l.openSettings)
+	ui.Shortcut(ui.Ctrl, ui.KeyP, l.openSettings)
+	ui.Shortcut(ui.Ctrl, ui.KeyQ, func() { mygo.App.Quit() })
+	ui.Shortcut(ui.Ctrl, ui.KeyR, func() { l.reloadApps(true) })
+	ui.Shortcut(ui.Ctrl|ui.Shift, ui.KeyF, l.toggleFavorite)
+	ui.Shortcut(ui.Ctrl, ui.KeyEnter, l.revealChosen)
+	ui.Shortcut(ui.Ctrl, ui.KeyC, l.copyChosen)
+
+	ui.Box().Style(l.look.root, s.Background(s.Transparent)).Children(l.panelBody)
+}
+
+// panelBody is the palette's surface: one deep charcoal gradient, the
+// floating header and footer, and the list between them.
+func (l *launcher) panelBody() {
+	ui.Box().Style(l.look.panel).Children(func() {
+		ui.Dynamic(func() {
+			if l.settingsOpen.Get() {
+				l.settingsView()
+				return
+			}
+			l.paletteContent()
+		})
+		ui.Show(func() bool { return l.pending.Get() != nil }, l.confirmOverlay)
+		ui.Show(func() bool { return l.toastMsg.Get() != nil }, l.toastOverlay)
+	})
+}
+
+// paletteContent is the launcher proper: the list under the floating bars.
+func (l *launcher) paletteContent() {
+	m := l.metrics
+	// The list fills the surface and dissolves under the bars.
+	ui.ScrollView().
+		Style(l.look.list, s.Padding(0, m.listPadX)).
+		TrackScroll(l.scroll).
+		Mask(fadeMask(m)).
+		Children(func() {
+			ui.Column().Style(s.Width(s.Fill)).Children(func() {
+				ui.Spacer().Style(s.Height(m.headerTop + m.headerHeight - m.v(18)))
+				ui.For(l.rows, func(r listRow) string { return r.key }, func(r listRow) {
+					if r.header {
+						ui.Text(r.title).Style(l.look.section).Label(r.title + " section")
+						return
+					}
+					l.row(r.entry)
+				})
+				ui.Show(func() bool { return len(l.rows.Get()) == 0 }, l.emptyState)
+				ui.Spacer().Style(s.Height(m.footerHeight + m.footerInset + m.v(30)))
+			})
+		})
+
+	// The bars float, but the list under them fades rather than colliding
+	// with the search text and the action pill.
+	ui.Box().Style(
+		s.Position(s.Absolute), s.Top(0), s.Left(0), s.Right(0),
+		s.Height(m.headerTop+m.headerHeight),
+		ui.GradientFill(ui.LinearGradient{Angle: 180, From: s.RGBA(0, 0, 0, 0.34), To: s.Transparent}),
+	)
+	ui.Box().Style(
+		s.Position(s.Absolute), s.Left(0), s.Right(0), s.Bottom(0),
+		s.Height(m.footerHeight+m.footerInset*2),
+		ui.GradientFill(ui.LinearGradient{Angle: 0, From: s.RGBA(0, 0, 0, 0.38), To: s.Transparent}),
+	)
+	l.headerBar()
+	l.footerBar()
+	l.overlays()
+}
+
+func (l *launcher) headerBar() {
+	ui.Row().Style(l.look.header).Children(func() {
+		ui.Icon(glyphSearch).Style(l.look.search)
+		l.input = ui.TextInput(l.query).
+			Placeholder("Search for apps and commands…").
+			OnSubmit(l.enter).
+			Search().
+			Label("Search apps and commands").
+			Style(l.look.input)
+		ui.Show(func() bool { return strings.TrimSpace(l.query.Get()) != "" }, func() {
+			ui.Row().Style(
+				s.Height(l.metrics.v(26)), s.Padding(0, l.metrics.v(10)), s.Radius(l.metrics.v(13)),
+				s.Direction(s.Horizontal), s.Align(s.Center), s.Gap(l.metrics.v(6)),
+				s.Background(s.RGBA(255, 255, 255, 0.08)),
+				s.Hover(s.Background(s.RGBA(255, 255, 255, 0.14))),
+				s.Cursor(s.CursorPointer), s.NoShrink(true),
+			).OnClick(func() {
+				q := strings.TrimSpace(l.query.Peek())
+				if q == "" {
+					return
+				}
+				l.hide()
+				if err := l.openExternal(webSearchURL(q)); err != nil {
+					l.report("Could not open the browser", err)
+				}
+			}).Children(func() {
+				ui.Text("Quick Web").Style(s.FontSize(l.metrics.v(12.5)), s.FontWeight(s.Medium), s.TextColor(colors.textSecondary))
+				ui.Icon(glyphArrowRight).Style(s.Width(l.metrics.v(14)), s.Height(l.metrics.v(14)), s.TextColor(colors.textTertiary))
+			})
+			l.keyCap("esc")
+		})
+	})
+}
+
+func (l *launcher) footerBar() {
+	m := l.metrics
+	ui.Row().Style(l.look.footer).Children(func() {
+		// The menu circle.
+		ui.Row().Style(
+			s.Width(m.barButton), s.Height(m.barButton), s.Radius(m.barRadius),
+			s.Align(s.Center), s.Justify(s.Center), s.Cursor(s.CursorPointer),
+		).Material(glass.Glass{Tint: s.RGBA(0, 0, 0, 0.34), Interactive: true}).
+			Role(ui.RoleButton).Label("Cue menu").Focusable().
+			OnClick(l.openOptions).
+			Children(func() {
+				ui.Icon(glyphMenu).Style(s.Width(m.v(16)), s.Height(m.v(16)), s.TextColor(colors.textPrimary))
+			})
+
+		ui.Spacer()
+
+		// The action capsule: the primary action and the Actions toggle.
+		ui.Row().Style(l.look.actionGroup).Material(glass.Glass{Tint: s.RGBA(0, 0, 0, 0.30)}).Children(func() {
+			ui.Row().Style(l.look.barButton, s.Hover(l.look.barHover)).OnClick(l.enter).Children(func() {
+				ui.Text(func() string { return l.primaryLabel() }).Style(l.look.barText)
+				l.keyCap("↵")
+			})
+			ui.Box().Style(s.Width(m.v(1)), s.Height(m.v(16)), s.Background(s.RGBA(255, 255, 255, 0.14)))
+			ui.Row().Style(l.look.barButton, s.Hover(l.look.barHover)).OnClick(l.toggleActions).Children(func() {
+				ui.Text("Actions").Style(l.look.barText)
+				l.keyCap("Ctrl")
+				l.keyCap("K")
+			})
+		})
+	})
+}
+
+func (l *launcher) keyCap(text string) {
+	ui.Text(text).Style(l.look.keyCap)
+}
+
+func (l *launcher) primaryLabel() string {
+	e, ok := l.chosenEntry()
+	if !ok {
+		return "Open"
+	}
+	if e.isApp() {
+		return "Open Application"
+	}
+	return "Run Command"
+}
+
+// row draws one launcher entry: icon, name, and what kind it is.
+func (l *launcher) row(e entry) {
+	row := ui.Row().Style(s.Of(
+		l.look.row,
+		s.Hover(l.look.rowHov),
+		s.When(func() bool { return l.chosen.Get() == e.id }, l.look.rowSel),
+	)).OnClick(func() { l.chosen.Set(e.id); l.openEntry(e) }).
+		Children(func() {
+			l.entryIcon(e)
+			ui.Text(e.name).Style(l.look.title)
+			ui.Text(e.subtitle).Style(l.look.kind)
+		})
+	l.rowEls[e.id] = row
+}
+
+// emptyState is what the list says without results.
+func (l *launcher) emptyState() {
+	ui.Text(func() string {
+		if l.loading.Get() {
+			return "Finding applications…"
+		}
+		return "No apps or commands match."
+	}).Style(s.Padding(l.metrics.v(8), l.metrics.v(6)), s.TextColor(colors.textTertiary), s.FontSize(l.metrics.titleFont))
+}
+
+// overlays draws the pop-over menus, the about card and the toast above the
+// palette.
+func (l *launcher) overlays() {
+	l.menuOverlay()
+	ui.Show(func() bool { return l.about.Get() }, l.aboutOverlay)
+	ui.Show(func() bool { return l.toastMsg.Get() != nil }, l.toastOverlay)
+}
+
+// escape is one key that steps back: close a menu or card, clear the
+// query, then hide the palette.
+func (l *launcher) escape() {
+	if l.pending.Peek() != nil {
+		l.cancelPending()
+		return
+	}
+	if l.settingsOpen.Peek() {
+		l.closeSettings()
+		return
+	}
+	if l.about.Peek() {
+		l.about.Set(false)
+		return
+	}
+	if l.menu.Peek() != menuNone {
+		l.menu.Set(menuNone)
+		return
+	}
+	if l.query.Peek() != "" {
+		l.query.Set("")
+		l.land()
+		return
+	}
+	l.hide()
+}
+
+// enter runs the highlighted menu row, or opens the chosen entry.
+func (l *launcher) enter() {
+	if l.pending.Peek() != nil {
+		l.confirmPending()
+		return
+	}
+	if l.settingsOpen.Peek() {
+		return
+	}
+	if l.menu.Peek() != menuNone {
+		l.runMenu(l.menuIndex.Peek())
+		return
+	}
+	if l.about.Peek() {
+		l.about.Set(false)
+		return
+	}
+	l.openChosen()
+}
+
+// move steps the selection, or the menu's highlight while one is open.
+func (l *launcher) move(by int) {
+	if l.settingsOpen.Peek() || l.about.Peek() || l.pending.Peek() != nil {
+		return
+	}
+	if l.menu.Peek() != menuNone {
+		n := len(l.menuItems)
+		if n == 0 {
+			return
+		}
+		i := l.menuIndex.Peek() + by
+		i = max(0, min(i, n-1))
+		l.menuIndex.Set(i)
+		return
+	}
+	flat := flatten(l.sections.Peek())
+	if len(flat) == 0 {
+		return
+	}
+	i := indexEntry(flat, l.chosen.Peek())
+	if i < 0 {
+		i = 0
+	}
+	i = max(0, min(i+by, len(flat)-1))
+	l.chosen.Set(flat[i].id)
+	if el, ok := l.rowEls[flat[i].id]; ok {
+		el.ScrollIntoView(ui.ScrollIntoViewOptions{Align: s.Center})
+	}
+}
+
+// land puts the selection on the first row and the list back at the top.
+func (l *launcher) land() {
+	if l.sections == nil {
+		return
+	}
+	flat := flatten(l.sections.Peek())
+	if len(flat) == 0 {
+		l.chosen.Set("")
+	} else {
+		l.chosen.Set(flat[0].id)
+	}
+	if l.scroll != nil {
+		l.scroll.ScrollTo(0, 0)
+	}
+}
+
+func (l *launcher) chosenEntry() (entry, bool) {
+	id := l.chosen.Get()
+	if id == "" {
+		return entry{}, false
+	}
+	for _, e := range flatten(l.sections.Get()) {
+		if e.id == id {
+			return e, true
+		}
+	}
+	return entry{}, false
+}
+
+// openChosen activates the highlighted row.
+func (l *launcher) openChosen() {
+	if e, ok := l.chosenEntry(); ok {
+		l.openEntry(e)
+	}
+}
+
+// openEntry launches an application or runs a command, then records the
+// visit. The palette closes first, so the app or the command gets the
+// keyboard back.
+func (l *launcher) openEntry(e entry) {
+	if e.id == "" {
+		return
+	}
+	if e.isApp() {
+		l.hide()
+		err := l.launchApp(mygo.InstalledApp{Name: e.name, ID: e.appID, Path: e.path})
+		if err != nil {
+			l.report("Could not open "+e.name, err)
+			return
+		}
+		l.recordUse(e.id)
+		return
+	}
+	// Commands that show something in the palette stay open; the rest close
+	// first, so the command gets the keyboard back.
+	if !e.keepOpen {
+		l.hide()
+	}
+	if e.run == nil {
+		l.report("Nothing to run", fmt.Errorf("%s has no action", e.name))
+		return
+	}
+	if err := e.run(); err != nil {
+		l.report("Could not run "+e.name, err)
+		return
+	}
+	// A command that only raised a confirmation has not run yet, so it does
+	// not count as used.
+	if l.pending.Peek() == nil && !strings.HasPrefix(e.id, "url:") && !strings.HasPrefix(e.id, "web:") {
+		l.recordUse(e.id)
+	}
+}
+
+func (l *launcher) recordUse(id string) {
+	l.cfg.recordUse(id, l.now())
+	l.usageRev.Update(func(n int) int { return n + 1 })
+}
+
+// report tells the user something failed, without reopening the palette in
+// their face when the desktop can show a notification.
+func (l *launcher) report(title string, err error) {
+	logf("%s: %v", title, err)
+	if l.notify != nil {
+		l.notify(title, err.Error())
+		return
+	}
+	if mygo.NotificationsSupported() {
+		n := mygo.NewNotification(mygo.NotificationOptions{Title: title, Body: err.Error()})
+		if e := n.Show(); e != nil {
+			logf("notification: %v", e)
+		}
+	}
+}
+
+func (l *launcher) showToast(text string, tone toastTone) {
+	t := &toast{text: text, tone: tone}
+	l.toastMsg.Set(t)
+	l.after(2600*time.Millisecond, func() {
+		if l.panel == nil {
+			return
+		}
+		l.panel.Update(func() {
+			if l.toastMsg.Peek() == t {
+				l.toastMsg.Set(nil)
+			}
+		})
+	})
+}
+
+// toggleActions opens or closes the Actions menu.
+func (l *launcher) toggleActions() {
+	if l.settingsOpen.Peek() || l.about.Peek() || l.pending.Peek() != nil {
+		return
+	}
+	if l.menu.Peek() == menuActions {
+		l.menu.Set(menuNone)
+		return
+	}
+	if _, ok := l.chosenEntry(); !ok {
+		return
+	}
+	l.menuItems = l.actionMenu()
+	l.menuIndex.Set(0)
+	l.menu.Set(menuActions)
+}
+
+// openOptions opens or closes the launcher's own menu.
+func (l *launcher) openOptions() {
+	if l.settingsOpen.Peek() || l.about.Peek() || l.pending.Peek() != nil {
+		return
+	}
+	if l.menu.Peek() == menuOptions {
+		l.menu.Set(menuNone)
+		return
+	}
+	l.menuItems = l.optionMenu()
+	l.menuIndex.Set(0)
+	l.menu.Set(menuOptions)
+}
+
+// actionMenu is the Ctrl+K menu of the chosen row.
+func (l *launcher) actionMenu() []menuItem {
+	e, ok := l.chosenEntry()
+	if !ok {
+		return nil
+	}
+	items := []menuItem{
+		{label: "Open", shortcut: "↵", glyph: glyphEnter, run: func() { l.openEntry(e) }},
+	}
+	if e.isApp() {
+		items = append(items, menuItem{label: "Show in File Manager", glyph: glyphReveal, run: func() { mygo.Shell.ShowItemInFolder(e.path) }})
+	}
+	items = append(items,
+		menuItem{label: "Copy Name", shortcut: "Ctrl+C", glyph: glyphCopy, run: func() {
+			mygo.Clipboard.WriteText(e.name)
+			l.showToast("Name copied", toastPlain)
+		}},
+	)
+	if e.path != "" {
+		items = append(items, menuItem{label: "Copy Path", glyph: glyphCopy, run: func() {
+			mygo.Clipboard.WriteText(e.path)
+			l.showToast("Path copied", toastPlain)
+		}})
+	}
+	fav := l.cfg.isFavorite(e.id)
+	label := "Add to Favorites"
+	if fav {
+		label = "Remove Favorite"
+	}
+	items = append(items, menuItem{label: label, shortcut: "Ctrl+Shift+F", glyph: glyphStar, run: l.toggleFavorite})
+	if fav {
+		idx := l.cfg.favoriteIndex(e.id)
+		if idx > 0 {
+			items = append(items, menuItem{label: "Move Favorite Up", glyph: glyphChevronUp, run: func() { l.moveFavorite(e.id, -1) }})
+		}
+		if idx >= 0 && idx < len(l.cfg.Favorites)-1 {
+			items = append(items, menuItem{label: "Move Favorite Down", glyph: glyphChevronDown, run: func() { l.moveFavorite(e.id, 1) }})
+		}
+	}
+	return items
+}
+
+// optionMenu is the menu circle's menu.
+func (l *launcher) optionMenu() []menuItem {
+	return []menuItem{
+		{label: "Preferences…", shortcut: "Ctrl+P", glyph: glyphSliders, run: l.openSettings},
+		{label: "Reload Applications", shortcut: "Ctrl+R", glyph: glyphRefresh, run: func() { l.reloadApps(true) }},
+		{label: "Open at Login", glyph: glyphLogin, checked: l.openAtLogin(), run: l.toggleOpenAtLogin},
+		{label: "About Cue", glyph: glyphInfo, run: func() { l.about.Set(true) }},
+		{label: "Quit Cue", shortcut: "Ctrl+Q", glyph: glyphPower, run: mygo.App.Quit},
+	}
+}
+
+func (l *launcher) runMenu(i int) {
+	if i < 0 || i >= len(l.menuItems) {
+		return
+	}
+	item := l.menuItems[i]
+	l.menu.Set(menuNone)
+	item.run()
+}
+
+func (l *launcher) toggleFavorite() {
+	if l.settingsOpen.Peek() || l.about.Peek() || l.pending.Peek() != nil {
+		return
+	}
+	e, ok := l.chosenEntry()
+	if !ok {
+		return
+	}
+	if l.cfg.toggleFavorite(e.id) {
+		l.favorites.Set(append([]string(nil), l.cfg.Favorites...))
+		l.showToast("Added to Favorites", toastSuccess)
+	} else {
+		l.favorites.Set(append([]string(nil), l.cfg.Favorites...))
+		l.showToast("Removed from Favorites", toastPlain)
+	}
+}
+
+func (l *launcher) moveFavorite(id string, by int) {
+	if l.cfg.moveFavorite(id, by) {
+		l.favorites.Set(append([]string(nil), l.cfg.Favorites...))
+	}
+}
+
+func (l *launcher) revealChosen() {
+	if l.settingsOpen.Peek() || l.about.Peek() || l.pending.Peek() != nil {
+		return
+	}
+	if e, ok := l.chosenEntry(); ok && e.path != "" {
+		mygo.Shell.ShowItemInFolder(e.path)
+	}
+}
+
+func (l *launcher) copyChosen() {
+	if l.settingsOpen.Peek() || l.about.Peek() || l.pending.Peek() != nil {
+		return
+	}
+	if e, ok := l.chosenEntry(); ok {
+		text := e.name
+		if e.path != "" {
+			text = e.path
+		}
+		mygo.Clipboard.WriteText(text)
+		l.showToast("Copied", toastPlain)
+	}
+}
+
+func (l *launcher) toggleOpenAtLogin() {
+	on := !l.openAtLogin()
+	if err := l.setOpenAtLogin(on); err != nil {
+		l.report("Could not change Open at Login", err)
+		return
+	}
+	if on {
+		l.showToast("Cue opens at login", toastSuccess)
+	} else {
+		l.showToast("Cue does not open at login", toastPlain)
+	}
+}
+
+// cancelPending dismisses a confirmation without running it.
+func (l *launcher) cancelPending() {
+	l.pending.Set(nil)
+}
+
+// confirmPending runs the action the confirmation card describes.
+func (l *launcher) confirmPending() {
+	req := l.pending.Peek()
+	if req == nil {
+		return
+	}
+	l.pending.Set(nil)
+	l.hide()
+	if req.run == nil {
+		return
+	}
+	l.after(80*time.Millisecond, func() {
+		if err := req.run(); err != nil {
+			l.report("Could not "+strings.ToLower(req.action), err)
+		}
+	})
+}
+
+// powerOff asks the system to shut down.
+func (l *launcher) powerOff() error {
+	for _, args := range [][]string{{"systemctl", "poweroff"}, {"loginctl", "poweroff"}} {
+		if err := startDetached(args...); err == nil {
+			return nil
+		}
+	}
+	return errors.New("shutdown needs systemd")
+}
+
+// reboot asks the system to restart.
+func (l *launcher) reboot() error {
+	for _, args := range [][]string{{"systemctl", "reboot"}, {"loginctl", "reboot"}} {
+		if err := startDetached(args...); err == nil {
+			return nil
+		}
+	}
+	return errors.New("restart needs systemd")
+}
+
+// logOut ends the desktop session, using the session manager of the desktop
+// that is running.
+func (l *launcher) logOut() error {
+	desktop := strings.ToLower(os.Getenv("XDG_CURRENT_DESKTOP") + " " + os.Getenv("DESKTOP_SESSION"))
+	candidates := []struct {
+		desktop string
+		args    []string
+	}{
+		{"i3", []string{"i3-msg", "exit"}},
+		{"sway", []string{"swaymsg", "exit"}},
+		{"gnome", []string{"gnome-session-quit", "--logout", "--no-prompt"}},
+		{"xfce", []string{"xfce4-session-logout", "--logout"}},
+		{"cinnamon", []string{"cinnamon-session-quit", "--logout", "--no-prompt"}},
+	}
+	for _, c := range candidates {
+		if strings.Contains(desktop, c.desktop) && startDetached(c.args...) == nil {
+			return nil
+		}
+	}
+	if sid := os.Getenv("XDG_SESSION_ID"); sid != "" {
+		if startDetached("loginctl", "terminate-session", sid) == nil {
+			return nil
+		}
+	}
+	if user := os.Getenv("USER"); user != "" {
+		return startDetached("loginctl", "terminate-user", user)
+	}
+	return errors.New("could not find how to log out")
+}
+
+// startDetached starts a program and lets it outlive Cue.
+func startDetached(args ...string) error {
+	if len(args) == 0 {
+		return errors.New("empty command")
+	}
+	if _, err := exec.LookPath(args[0]); err != nil {
+		return err
+	}
+	cmd := exec.Command(args[0], args[1:]...)
+	if err := cmd.Start(); err != nil {
+		return err
+	}
+	return cmd.Process.Release()
+}
+
+// palettePosition returns the window's top-left corner on the display with
+// the pointer: centered, a fifth of the way down.
+func (l *launcher) palettePosition() (winX, winY int) {
+	d := mygo.Screen.DisplayNearestPoint(mygo.Screen.CursorScreenPoint())
+	panelX := float64(d.WorkArea.X) + (float64(d.WorkArea.Width)-float64(l.metrics.panelW))/2
+	panelY := float64(d.WorkArea.Y) + (float64(d.WorkArea.Height)-float64(l.metrics.panelH))*0.20
+	return int(panelX), int(panelY)
+}
+
+// show locates the palette on the display with the pointer and gives the
+// search field the keyboard.
+func (l *launcher) show() {
+	if l.panel == nil || !l.viewReady {
+		return
+	}
+	if l.panel.IsVisible() {
+		l.input.Focus()
+		return
+	}
+	winX, winY := l.palettePosition()
+	l.panel.SetPosition(winX, winY)
+	l.query.Set("")
+	l.menu.Set(menuNone)
+	l.about.Set(false)
+	l.pending.Set(nil)
+	l.loadIfStale()
+	l.land()
+	l.shownAt = time.Now()
+	l.panel.Show()
+	roundWindow(l.panel, l.metrics.radius)
+	l.after(50*time.Millisecond, func() {
+		l.panel.Update(func() { roundWindow(l.panel, l.metrics.radius) })
+	})
+	l.panel.Focus()
+	l.input.Focus()
+}
+
+// hide puts the palette away without destroying it, so it opens again as
+// it was.
+func (l *launcher) hide() {
+	if l.panel == nil {
+		return
+	}
+	l.menu.Set(menuNone)
+	l.about.Set(false)
+	l.settingsOpen.Set(false)
+	l.pending.Set(nil)
+	if l.panel != nil {
+		l.panel.Hide()
+	}
+	if l.onHide != nil {
+		l.onHide()
+	}
+}
+
+func (l *launcher) toggle() {
+	if l.panel != nil && l.panel.IsVisible() {
+		l.hide()
+		return
+	}
+	l.show()
+}
+
+// loadIfStale re-scans installed apps when the palette opens after a while.
+func (l *launcher) loadIfStale() {
+	if l.loadingNow {
+		return
+	}
+	if l.loadedAt.IsZero() || l.now().Sub(l.loadedAt) > 30*time.Second {
+		l.reloadApps(false)
+	}
+}
+
+// reloadApps lists the installed applications and their icons off the main
+// thread, then hands the rows to the view.
+func (l *launcher) reloadApps(announce bool) {
+	if l.loadingNow {
+		return
+	}
+	l.loadingNow = true
+	l.loading.Set(true)
+	panel := l.panel
+	go func() {
+		apps, err := mygo.Shell.InstalledApps()
+		if err != nil {
+			logf("listing applications: %v", err)
+		}
+		entries := appEntries(apps)
+		entries = append(entries, l.commands...)
+		entries = l.loadIcons(entries)
+		apply := func() {
+			l.loadingNow = false
+			l.loading.Set(false)
+			l.entries.Set(entries)
+			l.loadedAt = l.now()
+			if !l.cfg.Seeded {
+				l.cfg.seedFavorites(entries)
+				l.favorites.Set(append([]string(nil), l.cfg.Favorites...))
+			}
+			if announce {
+				l.showToast(fmt.Sprintf("%d applications", len(entries)-len(l.commands)), toastSuccess)
+			}
+			if l.chosen.Peek() == "" && l.sections != nil {
+				l.land()
+			}
+		}
+		if panel != nil {
+			panel.Update(apply)
+		} else {
+			apply()
+		}
+	}()
+}
+
+// registerShortcut claims the first free global shortcut: the user's saved
+// one, or a sensible default that other launchers leave alone.
+func (l *launcher) registerShortcut() {
+	var candidates []string
+	if l.cfg.Shortcut != "" {
+		candidates = append(candidates, l.cfg.Shortcut)
+	}
+	for _, c := range []string{"Super+Space", "Ctrl+Space", "Alt+Shift+Space", "Ctrl+Alt+Space"} {
+		if c != l.cfg.Shortcut {
+			candidates = append(candidates, c)
+		}
+	}
+	for _, c := range candidates {
+		if err := mygo.GlobalShortcut.Register(c, l.toggle); err == nil {
+			l.shortcut = c
+			if l.cfg.Shortcut == "" {
+				l.cfg.Shortcut = c
+				_ = l.cfg.save()
+			}
+			return
+		} else {
+			logf("shortcut %s: %v", c, err)
+		}
+	}
+	logf("no global shortcut could be registered")
+}
+
+// setShortcut re-registers the hotkey after the user records a new one.
+func (l *launcher) setShortcut(accel string) error {
+	if accel == "" {
+		return errors.New("press a key combination")
+	}
+	old := l.shortcut
+	if old != "" {
+		mygo.GlobalShortcut.Unregister(old)
+	}
+	if err := mygo.GlobalShortcut.Register(accel, l.toggle); err != nil {
+		if old != "" {
+			_ = mygo.GlobalShortcut.Register(old, l.toggle)
+		}
+		return err
+	}
+	l.shortcut = accel
+	l.cfg.Shortcut = accel
+	_ = l.cfg.save()
+	return nil
+}
+
+// setUpTray gives Cue an icon in the notification area where the desktop
+// has one. A failure is not fatal: the shortcut is the main way in.
+func (l *launcher) setUpTray() {
+	icon, err := trayIcon()
+	if err != nil {
+		logf("tray icon: %v", err)
+		return
+	}
+	tray, err := mygo.NewTray(mygo.TrayOptions{Icon: icon, ToolTip: appName})
+	if err != nil {
+		logf("no tray icon: %v", err)
+		return
+	}
+	l.tray = tray
+	menu := mygo.NewMenu([]*mygo.MenuItem{
+		{Label: "Show Cue", Accelerator: l.shortcut, Click: func(*mygo.MenuItem, *mygo.Window) { l.show() }},
+		{Label: "Preferences…", Click: func(*mygo.MenuItem, *mygo.Window) { l.openSettings() }},
+		{Label: "Reload Applications", Click: func(*mygo.MenuItem, *mygo.Window) { l.reloadApps(true) }},
+		mygo.Separator(),
+		{Label: "Open at Login", Type: mygo.MenuItemCheckbox, Checked: l.openAtLogin(), Click: func(it *mygo.MenuItem, _ *mygo.Window) {
+			if err := l.setOpenAtLogin(it.Checked); err != nil {
+				logf("open at login: %v", err)
+			}
+		}},
+		mygo.Separator(),
+		{Label: "About Cue", Click: func(*mygo.MenuItem, *mygo.Window) { l.show(); l.about.Set(true) }},
+		{Role: mygo.RoleQuit},
+	})
+	tray.SetMenu(menu)
+	mygo.App.OnWillQuit(func(*mygo.QuitEvent) { tray.Destroy() })
+}
+
+// ready creates the palette window and starts the services around it.
+func (l *launcher) ready() {
+	l.panel = mygo.NewWindow(mygo.WindowOptions{
+		Title:         appName,
+		Panel:         true,
+		Hidden:        true,
+		Frameless:     true,
+		Transparent:   true,
+		Width:         int(l.winW),
+		Height:        int(l.winH),
+		CornerRadius:  int(l.metrics.radius),
+		DisableResize: true,
+		DisableMove:   true,
+		SkipTaskbar:   true,
+		Content:       ui.View(l.view),
+	})
+	l.panel.OnClose(func(e *mygo.CloseEvent) {
+		if l.quitting {
+			return
+		}
+		e.PreventDefault()
+		l.hide()
+	})
+	l.panel.OnBlur(func() {
+		if l.quitting || time.Since(l.shownAt) < 300*time.Millisecond {
+			return
+		}
+		l.hide()
+	})
+	l.registerShortcut()
+	l.setUpTray()
+	l.reloadApps(false)
+	if !mygo.App.WasOpenedAtLogin() {
+		// Show once the view has run, the window is realized, and the
+		// first icons have had their turn on the main thread.
+		l.after(350*time.Millisecond, func() {
+			if l.panel != nil {
+				l.panel.Update(l.show)
+			}
+		})
+	}
+}
+
+// openTerminal starts the user's terminal emulator.
+func (l *launcher) openTerminal() error {
+	for _, name := range []string{
+		"x-terminal-emulator", "foot", "alacritty", "kitty", "wezterm",
+		"gnome-terminal", "konsole", "xfce4-terminal", "xterm",
+	} {
+		path, err := exec.LookPath(name)
+		if err != nil {
+			continue
+		}
+		cmd := exec.Command(path)
+		if err := cmd.Start(); err != nil {
+			continue
+		}
+		_ = cmd.Process.Release()
+		return nil
+	}
+	return errors.New("no terminal emulator was found")
+}
+
+// openSystemSettings opens the desktop's settings application, or the
+// user's config folder where there is none.
+func (l *launcher) openSystemSettings() error {
+	for _, name := range []string{
+		"gnome-control-center", "systemsettings", "xfce4-settings-manager",
+		"cinnamon-settings", "mate-control-center", "lxqt-config",
+	} {
+		if path, err := exec.LookPath(name); err == nil {
+			cmd := exec.Command(path)
+			if err := cmd.Start(); err != nil {
+				continue
+			}
+			_ = cmd.Process.Release()
+			return nil
+		}
+	}
+	dir, err := os.UserConfigDir()
+	if err != nil {
+		return err
+	}
+	return l.openPath(dir)
+}
+
+// lockScreen locks the session with whatever the desktop provides.
+func (l *launcher) lockScreen() error {
+	candidates := [][]string{
+		{"loginctl", "lock-session"},
+		{"swaylock"},
+		{"i3lock"},
+		{"xsecurelock"},
+		{"xscreensaver-command", "-lock"},
+	}
+	for _, args := range candidates {
+		path, err := exec.LookPath(args[0])
+		if err != nil {
+			continue
+		}
+		cmd := exec.Command(path, args[1:]...)
+		if err := cmd.Start(); err != nil {
+			continue
+		}
+		_ = cmd.Process.Release()
+		return nil
+	}
+	return errors.New("no screen locker was found")
+}
+
+func (l *launcher) suspend() error {
+	for _, args := range [][]string{{"systemctl", "suspend"}, {"loginctl", "suspend"}} {
+		path, err := exec.LookPath(args[0])
+		if err != nil {
+			continue
+		}
+		cmd := exec.Command(path, args[1:]...)
+		if err := cmd.Start(); err != nil {
+			return err
+		}
+		_ = cmd.Process.Release()
+		return nil
+	}
+	return errors.New("suspend needs systemd")
+}
+
+// takeScreenshot saves the screen to Pictures/Cue with the desktop's
+// screenshot tool. The palette is already hidden when it runs.
+func (l *launcher) takeScreenshot() error {
+	home, err := os.UserHomeDir()
+	if err != nil {
+		return err
+	}
+	dir := filepath.Join(home, "Pictures", "Cue")
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		return err
+	}
+	file := filepath.Join(dir, "Screenshot "+l.now().Format("2006-01-02 15.04.05")+".png")
+	var cmd *exec.Cmd
+	switch {
+	case hasExec("grim"):
+		cmd = exec.Command("grim", file)
+	case hasExec("import"):
+		cmd = exec.Command("import", "-window", "root", file)
+	case hasExec("gnome-screenshot"):
+		cmd = exec.Command("gnome-screenshot", "-f", file)
+	default:
+		return errors.New("no screenshot tool was found")
+	}
+	go func() {
+		// The palette was just hidden; let the window server take it off
+		// screen before the tool photographs the screen.
+		time.Sleep(160 * time.Millisecond)
+		if err := cmd.Start(); err != nil {
+			l.notifyLater("Screenshot failed", err.Error())
+			return
+		}
+		if err := cmd.Wait(); err != nil {
+			l.notifyLater("Screenshot failed", err.Error())
+			return
+		}
+		l.notifyLater("Screenshot saved", file)
+	}()
+	return nil
+}
+
+// notifyLater reports from a goroutine.
+func (l *launcher) notifyLater(title, body string) {
+	if l.panel != nil {
+		l.panel.Update(func() { l.notifyDesktop(title, body) })
+		return
+	}
+	l.notifyDesktop(title, body)
+}
+
+func (l *launcher) notifyDesktop(title, body string) {
+	if l.notify != nil {
+		l.notify(title, body)
+		return
+	}
+	if !mygo.NotificationsSupported() {
+		logf("%s: %s", title, body)
+		return
+	}
+	n := mygo.NewNotification(mygo.NotificationOptions{Title: title, Body: body})
+	if err := n.Show(); err != nil {
+		logf("%s: %s: %v", title, body, err)
+	}
+}
+
+func hasExec(name string) bool {
+	_, err := exec.LookPath(name)
+	return err == nil
+}
+
+// trayIcon draws a white magnifier on a transparent ground.
+func trayIcon() ([]byte, error) {
+	img := image.NewNRGBA(image.Rect(0, 0, 32, 32))
+	ink := color.NRGBA{R: 255, G: 255, B: 255, A: 255}
+	for y := 0; y < 32; y++ {
+		for x := 0; x < 32; x++ {
+			dx, dy := float64(x)-13, float64(y)-13
+			r := dx*dx + dy*dy
+			if r >= 6.2*6.2 && r <= 9.2*9.2 {
+				img.Set(x, y, ink)
+			}
+		}
+	}
+	for i := 0; i < 8; i++ {
+		draw.Draw(img, image.Rect(20+i, 20+i, 23+i, 23+i), image.NewUniform(ink), image.Point{}, draw.Src)
+	}
+	var buf bytes.Buffer
+	if err := png.Encode(&buf, img); err != nil {
+		return nil, err
+	}
+	return buf.Bytes(), nil
+}
+
+func containsEntry(list []entry, id string) bool { return indexEntry(list, id) >= 0 }
+
+func indexEntry(list []entry, id string) int {
+	for i, e := range list {
+		if e.id == id {
+			return i
+		}
+	}
+	return -1
+}

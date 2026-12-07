@@ -1,0 +1,174 @@
+//go:build linux && (amd64 || arm64)
+
+package main
+
+import (
+	"fmt"
+	"math"
+	"os"
+	"sync"
+
+	"github.com/ebitengine/purego"
+	"github.com/egoist/mygo"
+)
+
+// shapeRoundedWindow cuts an X11 window to the palette's rounded rectangle.
+// Without a compositor the square window's corners would otherwise be a
+// black box around the palette; the Shape extension makes the desktop show
+// through them, no backdrop capture needed.
+//
+// It is a no-op off X11, where a compositor or the system already rounds the
+// window.
+
+type x11Shape struct {
+	openDisplay      func(name *byte) uintptr
+	closeDisplay     func(dpy uintptr) int32
+	shapeRects       func(dpy uintptr, dest uint64, kind int32, xOff, yOff int32, rects *xRectangle, n int32, op int32, ordering int32)
+	flush            func(dpy uintptr) int32
+	getGeometry      func(dpy uintptr, d uint64, root *uint64, x, y *int32, width, height, border *uint32, depth *uint32) int32
+	gtkNativeSurface func(native uintptr) uintptr
+	x11SurfaceXID    func(surface uintptr) uint64
+}
+
+type xRectangle struct {
+	X      int16
+	Y      int16
+	Width  uint16
+	Height uint16
+}
+
+var (
+	shapeOnce sync.Once
+	shapeLib  *x11Shape
+	shapeErr  error
+)
+
+func loadX11Shape() (*x11Shape, error) {
+	shapeOnce.Do(func() {
+		xlib, err := purego.Dlopen("libX11.so.6", purego.RTLD_NOW|purego.RTLD_GLOBAL)
+		if err != nil {
+			shapeErr = err
+			return
+		}
+		xext, err := purego.Dlopen("libXext.so.6", purego.RTLD_NOW|purego.RTLD_GLOBAL)
+		if err != nil {
+			shapeErr = err
+			return
+		}
+		gtk, err := purego.Dlopen("libgtk-4.so.1", purego.RTLD_NOW|purego.RTLD_GLOBAL)
+		if err != nil {
+			shapeErr = err
+			return
+		}
+		s := &x11Shape{}
+		bind := func(fn any, lib uintptr, name string) bool {
+			sym, err := purego.Dlsym(lib, name)
+			if err != nil || sym == 0 {
+				return false
+			}
+			purego.RegisterFunc(fn, sym)
+			return true
+		}
+		if !bind(&s.openDisplay, xlib, "XOpenDisplay") ||
+			!bind(&s.closeDisplay, xlib, "XCloseDisplay") ||
+			!bind(&s.flush, xlib, "XFlush") ||
+			!bind(&s.getGeometry, xlib, "XGetGeometry") ||
+			!bind(&s.shapeRects, xext, "XShapeCombineRectangles") ||
+			!bind(&s.gtkNativeSurface, gtk, "gtk_native_get_surface") ||
+			!bind(&s.x11SurfaceXID, gtk, "gdk_x11_surface_get_xid") {
+			shapeErr = fmt.Errorf("cue: cannot bind the X11 shape calls")
+			return
+		}
+		shapeLib = s
+	})
+	return shapeLib, shapeErr
+}
+
+// roundWindow shapes win to a rounded rectangle of radius DIPs.
+func roundWindow(win *mygo.Window, radius float32) {
+	if win == nil || radius <= 0 || os.Getenv("WAYLAND_DISPLAY") != "" {
+		return
+	}
+	s, err := loadX11Shape()
+	if err != nil {
+		return
+	}
+	native := win.NativeHandle()
+	if native == 0 {
+		return
+	}
+	surface := s.gtkNativeSurface(native)
+	if surface == 0 {
+		return
+	}
+	xid := s.x11SurfaceXID(surface)
+	if xid == 0 {
+		return
+	}
+	dpy := s.openDisplay(nil)
+	if dpy == 0 {
+		return
+	}
+	defer s.closeDisplay(dpy)
+
+	var root uint64
+	var gx, gy int32
+	var width, height, border, depth uint32
+	if s.getGeometry(dpy, xid, &root, &gx, &gy, &width, &height, &border, &depth) == 0 || width == 0 || height == 0 {
+		return
+	}
+	// The radius is in DIPs; X wants the window's pixels.
+	winW, _ := win.Size()
+	if winW <= 0 {
+		return
+	}
+	scale := float64(width) / float64(winW)
+	r := float64(radius) * scale
+	if r <= 0 {
+		return
+	}
+	rects := roundedRects(int(width), int(height), r)
+	if len(rects) == 0 {
+		return
+	}
+	const (
+		shapeBounding = 0
+		shapeSet      = 0
+		unsorted      = 0
+	)
+	s.shapeRects(dpy, xid, shapeBounding, 0, 0, &rects[0], int32(len(rects)), shapeSet, unsorted)
+	s.flush(dpy)
+}
+
+// roundedRects approximates a rounded rectangle with one scanline rectangle
+// per pixel row; the Shape extension holds rectangles, not paths.
+func roundedRects(w, h int, radius float64) []xRectangle {
+	if w <= 0 || h <= 0 {
+		return nil
+	}
+	r := math.Min(radius, math.Min(float64(w), float64(h))/2)
+	rects := make([]xRectangle, 0, h)
+	for y := 0; y < h; y++ {
+		inset := 0
+		if float64(y) < r {
+			dy := r - float64(y) - 0.5
+			inset = int(math.Ceil(r - math.Sqrt(max(r*r-dy*dy, 0))))
+		} else if float64(y) >= float64(h)-r {
+			dy := float64(y) - (float64(h) - r) + 0.5
+			inset = int(math.Ceil(r - math.Sqrt(max(r*r-dy*dy, 0))))
+		}
+		if inset < 0 {
+			inset = 0
+		}
+		if inset*2 >= w {
+			continue
+		}
+		rects = append(rects, xRectangle{
+			X:      int16(inset),
+			Y:      int16(y),
+			Width:  uint16(w - 2*inset),
+			Height: 1,
+		})
+	}
+	return rects
+}

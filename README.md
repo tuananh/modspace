@@ -1,0 +1,221 @@
+<h1 align="center">Cue</h1>
+
+<p align="center">
+  A fast Linux application launcher, drawn with
+  <a href="https://mygo.run">MyGo</a>'s native UI.
+</p>
+
+![Cue's command palette](docs/hero.jpg)
+
+Cue is a fast Linux application launcher: one borderless dark palette,
+summoned from anywhere, that finds installed applications and the system
+commands Cue knows. Its look: a 750 × 475 palette at 100%, 26-point
+corners, white ink at fixed alphas, a floating header and footer, and glass
+controls, on a solid charcoal surface.
+
+It is written from scratch in Go. There is no Electron, no JavaScript and
+no webview: MyGo draws the whole interface on the GPU, and Cue starts in
+well under a second.
+
+## What it does
+
+- **Fuzzy search over your installed applications**, read from the desktop
+  entries the system already shows in its menus, with the icons the icon
+  theme draws for them. Names, desktop IDs and word starts all match;
+  `vsc` finds Visual Studio Code.
+- **Commands for the everyday Linux actions**: open a terminal, open your
+  files, System Settings, lock the screen, log out, restart, shut down,
+  suspend, take a screenshot, and reach Cue's own Preferences, About and
+  Quit. Log out, Restart and Shut Down ask for confirmation first.
+- **Favorites and Suggestions**: pin an entry with `Ctrl+Shift+F`; the
+  launcher learns what you open and puts it first. On a first run it
+  suggests a few well-known applications it finds installed.
+- **Keyboard first**: arrow keys, `↵`, `Esc`, `Ctrl+K`, `Ctrl+P`,
+  `Ctrl+Shift+F`, `Ctrl+R` and `Ctrl+Q`.
+- **No backdrop capture**: the surface is a deep charcoal gradient, so the
+  palette looks the same over any application and needs no compositor or
+  screenshot permission.
+- **Native desktop integration**: a global shortcut, a panel above every
+  window and out of the taskbar, open-at-login through XDG autostart, and a
+  tray icon where a notification-area host exists.
+
+## Requirements
+
+- Linux, Go 1.27 or later, and GTK 4.14 or later. A GPU with Vulkan or
+  OpenGL makes the drawing smooth; MyGo falls back to the CPU otherwise.
+- On X11 the frameless window is cut to the 26-point corners through the
+  Shape extension. On Wayland the compositor draws the panel; a Wayland
+  panel uses `libgtk4-layer-shell` when it is installed.
+- Shut Down and Restart use `systemctl`, falling back to `loginctl`. Log Out
+  uses the session manager of i3, Sway, GNOME, Xfce or Cinnamon, then
+  `loginctl` for anything else.
+
+Nothing else is needed at build time. The app has no WebKit dependency and
+no frontend toolchain.
+
+## Run, build, install
+
+```sh
+# run from the repository
+go run .
+
+# a binary for this machine
+go build -o cue .
+
+# package it: the executable, a .deb, an .rpm, a PKGBUILD, an archive and
+# install.sh, in build/linux-amd64/
+go tool mygo build
+
+# install for the current user, without root
+cd build/linux-amd64 && sh install.sh
+```
+
+`go run .` and the packaged app both start in the background and open the
+palette once. Start it again (or press the shortcut) to summon it.
+
+### Starting from i3
+
+To summon Cue with the i3 modifier instead of its own global shortcut, bind
+it and give the launcher window the focus when it first appears:
+
+```i3
+# replace the default "$mod+space focus mode_toggle" binding
+bindsym $mod+space exec --no-startup-id cue
+for_window [class="^cue$"] focus
+```
+
+`cue` is fetched from `PATH`; with `make install` that is `/usr/bin/cue`. If
+Cue is already running, the second launch hands the command to it and the
+running palette is shown; the focus rule is what keeps the first launch from
+being handed back to the window that was active before.
+
+Or use the Makefile:
+
+```sh
+make            # compile bin/cue
+make run        # go run .
+make test       # go test ./...
+make package    # build/linux-amd64/ artifacts
+make install    # package, then install system-wide to /usr/bin (sudo)
+make uninstall  # remove /usr/bin/cue and its menu entry (sudo)
+make clean      # remove bin/, build/ and .mygo/
+make help       # list every target
+```
+
+`make install` asks for sudo and puts the launcher at `/usr/bin/cue`, its
+desktop entry at `/usr/share/applications/cue.desktop`, and its icons under
+`/usr/share/icons/hicolor/`. `make uninstall` removes them. Use
+`PREFIX=/usr/local` for another prefix, or `DESTDIR=/tmp/stage SUDO=` to
+stage an install without root. The archive's `install.sh` remains available
+for a per-user install in `~/.local` if you prefer that.
+
+## The shortcut
+
+Cue tries, in order, the shortcut saved in its config, then `Super+Space`,
+`Ctrl+Space`, `Alt+Shift+Space` and `Ctrl+Alt+Space`, and keeps the first
+one the desktop does not already own. On most i3 and Xfce setups that is
+`Ctrl+Space`. Change it in **Preferences → Show Cue**: click the field and
+press the chord you want.
+
+## Keys
+
+| Key | What it does |
+| --- | --- |
+| `Ctrl+Space` (or your shortcut) | show or hide the palette |
+| Type | search applications and commands |
+| `↑` / `↓` | move the highlight |
+| `↵` | open the application, run the command, or use the query's fallback |
+| `Esc` | close a menu or card, clear the query, then close the palette |
+| `Ctrl+K` | the selected row's Actions menu |
+| `Ctrl+Shift+F` | add or remove the selected row from Favorites |
+| `Ctrl+P` | Preferences |
+| `Ctrl+R` | rescan installed applications |
+| `Ctrl+Q` | quit Cue |
+| `Ctrl+↵` | show the selected application's desktop entry in the file manager |
+| `Ctrl+C` | copy the selected name (or path) |
+
+## Configuration
+
+Cue stores its state in `$XDG_CONFIG_HOME/cue/config.json` — normally
+`~/.config/cue/config.json`. It is written atomically and is safe to edit
+while Cue is not running.
+
+```json
+{
+  "version": 1,
+  "shortcut": "Ctrl+Space",
+  "favorites": ["app:/usr/share/applications/firefox.desktop"],
+  "usage": {
+    "app:/usr/share/applications/firefox.desktop": { "count": 4, "last": 1796650872 }
+  },
+  "scale": 1.5,
+  "seeded": true
+}
+```
+
+- `shortcut` is an accelerator such as `Super+Space` or `Ctrl+Alt+K`.
+- `favorites` are entry IDs: `app:<desktop file>` or `cmd:<command>`.
+- `scale` enlarges the palette (`1`, or absent, is 100%; `1.25` is 125%).
+- `seeded` records that the first run suggested favorites, so removing
+  them all does not bring them back.
+
+**Preferences** also has buttons to open the config file, reset the learned
+usage, and quit Cue.
+
+## How the look is made
+
+The design tokens are: a 750 × 475 panel at 100%, a 26-point continuous
+corner, `26`-point row icons, `md` insets, a `10`-point row corner, and a
+white alpha ramp (`0.10` selection, `0.055` hover, `0.60`
+secondary text, `0.40` tertiary). The palette is 100% by default on every
+display; set `"scale": 1.25` (or another factor) in the config to make it
+larger.
+
+The surface is one vertical charcoal gradient (`#26262c` to `#141417`) with
+a hairline rim, clipped to the same 26-point corner as the rows and bars.
+There is no desktop capture, blur or screenshot permission in the drawing
+path. On X11 the frameless window itself is cut to that rounded rectangle
+with the Shape extension, so the desktop shows through the corners even
+without a compositor; on Wayland the compositor rounds and shadows the
+window.
+
+The panel itself is a MyGo [panel window](https://mygo.run/docs/launchers):
+borderless, out of the taskbar, above other windows, and hidden rather than
+destroyed when it closes. Preferences is an in-palette screen rather than
+a second window.
+
+## A closer look
+
+<p align="center">
+  <img src="docs/search.png" width="49%" alt="Searching applications and commands" />
+  <img src="docs/actions.png" width="49%" alt="The Actions menu" />
+</p>
+<p align="center">
+  <img src="docs/settings.png" width="49%" alt="Preferences" />
+  <img src="docs/about.png" width="49%" alt="About Cue" />
+</p>
+<p align="center">
+  <img src="docs/confirm.png" width="49%" alt="Confirmation before shutting down" />
+</p>
+
+## Scope
+
+Cue covers the launcher. It does not include clipboard history, notes, AI
+chat, snippets, quicklinks, window management, an emoji picker, or a
+third-party extension ecosystem; those would each be a feature of their
+own.
+The commands that need a Linux counterpart (terminal, settings, screen
+locker, screenshot, suspend) are detected from the executables available
+on the machine.
+
+X11 is the display server where the panel shape, global shortcut and panel
+behaviour are exercised. Wayland runs with the compositor's own panel and
+window shape. Mixed-DPI multi-monitor setups place the palette on the
+display with the pointer.
+
+## Credits and license
+
+Cue's UI toolkit, launcher panel, global shortcuts and application
+discovery come from [MyGo](https://mygo.run) by egoist.
+
+Cue is licensed under AGPL-3.0. See [LICENSE](LICENSE).

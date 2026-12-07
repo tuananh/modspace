@@ -1,0 +1,248 @@
+package main
+
+import (
+	"encoding/json"
+	"errors"
+	"log"
+	"math"
+	"os"
+	"path/filepath"
+	"strings"
+	"sync"
+	"time"
+)
+
+// usage is how often and how recently a launcher entry was opened: the
+// frecency that orders Suggestions and breaks ties in a search.
+type usage struct {
+	Count int   `json:"count"`
+	Last  int64 `json:"last"` // Unix seconds
+}
+
+// config is Cue's state on disk, under $XDG_CONFIG_HOME/cue/config.json.
+type config struct {
+	Version   int              `json:"version"`
+	Shortcut  string           `json:"shortcut,omitempty"`
+	Favorites []string         `json:"favorites,omitempty"`
+	Usage     map[string]usage `json:"usage,omitempty"`
+	// Scale overrides the display-derived interface scale (0 picks it).
+	Scale float64 `json:"scale,omitempty"`
+	// Seeded records that the first run suggested favorites, so removing
+	// every favorite does not bring them back.
+	Seeded bool `json:"seeded,omitempty"`
+
+	path string
+	mu   sync.Mutex
+}
+
+func defaultConfig() *config {
+	return &config{Version: 1, Usage: map[string]usage{}}
+}
+
+// configPath is $XDG_CONFIG_HOME/cue/config.json.
+func configPath() string {
+	dir, err := os.UserConfigDir()
+	if err != nil {
+		home, _ := os.UserHomeDir()
+		dir = filepath.Join(home, ".config")
+	}
+	return filepath.Join(dir, "cue", "config.json")
+}
+
+// loadConfig reads the saved state. A missing file is a fresh start, and
+// an unreadable one is moved aside rather than silently overwritten.
+func loadConfig(path string) *config {
+	c := defaultConfig()
+	c.path = path
+	data, err := os.ReadFile(path)
+	if errors.Is(err, os.ErrNotExist) {
+		return c
+	}
+	if err != nil {
+		log.Printf("cue: reading %s: %v", path, err)
+		return c
+	}
+	if err := json.Unmarshal(data, c); err != nil {
+		log.Printf("cue: %s is corrupt (%v); starting fresh", path, err)
+		_ = os.Rename(path, path+".bad")
+		fresh := defaultConfig()
+		fresh.path = path
+		return fresh
+	}
+	c.path = path
+	if c.Version == 0 {
+		c.Version = 1
+	}
+	if c.Usage == nil {
+		c.Usage = map[string]usage{}
+	}
+	c.Favorites = dedupeStrings(c.Favorites)
+	return c
+}
+
+// save writes the state through a temporary file so a crash cannot leave a
+// half-written config behind.
+func (c *config) save() error {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if c.path == "" {
+		return nil
+	}
+	if err := os.MkdirAll(filepath.Dir(c.path), 0o755); err != nil {
+		return err
+	}
+	data, err := json.MarshalIndent(c, "", "  ")
+	if err != nil {
+		return err
+	}
+	data = append(data, '\n')
+	tmp := c.path + ".tmp"
+	if err := os.WriteFile(tmp, data, 0o644); err != nil {
+		return err
+	}
+	return os.Rename(tmp, c.path)
+}
+
+func (c *config) isFavorite(id string) bool {
+	for _, f := range c.Favorites {
+		if f == id {
+			return true
+		}
+	}
+	return false
+}
+
+// toggleFavorite adds or removes id and reports whether it is now kept.
+func (c *config) toggleFavorite(id string) bool {
+	if id == "" {
+		return false
+	}
+	c.Seeded = true
+	if i := indexOf(c.Favorites, id); i >= 0 {
+		c.Favorites = append(c.Favorites[:i], c.Favorites[i+1:]...)
+		_ = c.save()
+		return false
+	}
+	c.Favorites = append(c.Favorites, id)
+	_ = c.save()
+	return true
+}
+
+// moveFavorite moves id one place earlier (-1) or later (+1) in Favorites.
+func (c *config) moveFavorite(id string, by int) bool {
+	i := indexOf(c.Favorites, id)
+	if i < 0 || by == 0 {
+		return false
+	}
+	j := i + by
+	if j < 0 || j >= len(c.Favorites) {
+		return false
+	}
+	c.Favorites[i], c.Favorites[j] = c.Favorites[j], c.Favorites[i]
+	_ = c.save()
+	return true
+}
+
+func (c *config) favoriteIndex(id string) int { return indexOf(c.Favorites, id) }
+
+// recordUse counts one opening of id.
+func (c *config) recordUse(id string, now time.Time) {
+	if id == "" {
+		return
+	}
+	if c.Usage == nil {
+		c.Usage = map[string]usage{}
+	}
+	u := c.Usage[id]
+	u.Count++
+	u.Last = now.Unix()
+	c.Usage[id] = u
+	_ = c.save()
+}
+
+// frecency reports how strongly id has earned its place, from 0 up.
+func (c *config) frecency(id string, now time.Time) float64 {
+	u, ok := c.Usage[id]
+	if !ok {
+		return 0
+	}
+	age := now.Sub(time.Unix(u.Last, 0)).Hours() / 24
+	if age < 0 {
+		age = 0
+	}
+	// A use is worth half as much after about 17 days, and no use ever
+	// falls to nothing.
+	recency := math.Exp(-age / 17)
+	return float64(u.Count) * (0.35 + 0.65*recency)
+}
+
+// seedFavorites gives a first run something in Favorites: the well-known
+// apps the machine actually has, or the first few apps by name. The user
+// edits them with Ctrl+Shift+F afterward.
+func (c *config) seedFavorites(entries []entry) {
+	if c.Seeded || len(c.Favorites) > 0 {
+		return
+	}
+	c.Seeded = true
+	want := []string{
+		"firefox", "brave", "chromium", "google chrome",
+		"visual studio code", "code", "zed",
+		"terminal", "kitty", "alacritty", "konsole", "gnome terminal",
+		"files", "nautilus", "thunar", "dolphin",
+	}
+	used := map[string]bool{}
+	for _, name := range want {
+		for _, e := range entries {
+			if e.kind != kindApp || used[e.id] {
+				continue
+			}
+			if strings.Contains(strings.ToLower(e.name), name) || strings.Contains(strings.ToLower(e.id), name) {
+				c.Favorites = append(c.Favorites, e.id)
+				used[e.id] = true
+				break
+			}
+		}
+		if len(c.Favorites) >= 4 {
+			break
+		}
+	}
+	if len(c.Favorites) < 4 {
+		for _, e := range entries {
+			if e.kind != kindApp || used[e.id] {
+				continue
+			}
+			switch strings.ToLower(e.name) {
+			case "settings", "system settings", "software", "help", "welcome":
+				continue
+			}
+			c.Favorites = append(c.Favorites, e.id)
+			used[e.id] = true
+			if len(c.Favorites) >= 4 {
+				break
+			}
+		}
+	}
+	_ = c.save()
+}
+
+func indexOf(list []string, want string) int {
+	for i, v := range list {
+		if v == want {
+			return i
+		}
+	}
+	return -1
+}
+
+func dedupeStrings(list []string) []string {
+	seen := make(map[string]bool, len(list))
+	out := list[:0]
+	for _, v := range list {
+		if v == "" || seen[v] {
+			continue
+		}
+		seen[v] = true
+		out = append(out, v)
+	}
+	return out
+}
