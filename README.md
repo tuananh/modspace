@@ -69,8 +69,8 @@ well under a second.
 - On X11 the frameless window is cut to the 12-point corners through the
   Shape extension. On Wayland the compositor draws the panel; a Wayland
   panel uses `libgtk4-layer-shell` when it is installed.
-- On X11, image clipboard entries are read through `xclip`; install it to
-  keep image history. Text, links, colors and files need no extra tool.
+- Image clipboard entries are read through the X11 selection protocol; no
+  external clipboard helper is required.
 - Shut Down and Restart use `systemctl`, falling back to `loginctl`. Log Out
   uses the session manager of i3, Sway, GNOME, Xfce or Cinnamon, then
   `loginctl` for anything else. Volume uses `wpctl` (PipeWire), `pactl`
@@ -176,9 +176,9 @@ closes the palette.
 
 Cue keeps at most 100 entries, moves repeated copies back to the top, ignores
 clips it writes itself for a moment, and truncates very large text. Image
-clips are capped at 8 MB and eight entries. On X11, `xclip` provides the
-image/png target because GDK can hang on some clipboard owners. The history is stored at
-`~/.local/share/cue/clipboard.json` with mode `0600`; image files live beside
+clips are capped at 8 MB and eight entries. On X11, Cue reads the image/png
+selection directly in Go, including INCR transfers, so no helper binary is
+needed. The history is stored at `~/.local/share/cue/clipboard.json` with mode `0600`; image files live beside
 it in `clipboard-images/` with mode `0600`. Neither is logged.
 **Actions → Clear Clipboard History** removes both from disk.
 

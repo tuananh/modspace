@@ -7,6 +7,7 @@ tool github.com/egoist/mygo/cmd/mygo
 require (
 	github.com/ebitengine/purego v0.11.1
 	github.com/egoist/mygo v1.0.0-beta.4
+	github.com/jezek/xgb v1.1.1
 	golang.org/x/text v0.43.0
 )
 
