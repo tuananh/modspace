@@ -13,4 +13,4 @@ https://www.unicode.org/terms_of_use.html
 CLDR is distributed under the Unicode License v3:
 https://www.unicode.org/license.txt
 
-The data is embedded at build time; Cue makes no network requests for it.
+The data is embedded at build time; modspace makes no network requests for it.

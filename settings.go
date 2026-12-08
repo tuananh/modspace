@@ -10,7 +10,7 @@ import (
 	"github.com/egoist/mygo/ui"
 )
 
-// openSettings shows Cue's preferences inside the palette itself. It is a
+// openSettings shows modspace's preferences inside the palette itself. It is a
 // screen of the panel rather than a second window:
 // one palette, one place to come back from.
 func (l *launcher) openSettings() {
@@ -85,14 +85,14 @@ func (l *launcher) settingsView() {
 			ui.Row().Style(s.Align(s.Center), s.Gap(m.v(10))).Children(func() {
 				ui.Column().Style(s.Grow(1), s.Gap(m.v(1))).Children(func() {
 					ui.Text("Preferences").Style(s.FontSize(m.v(21)), s.FontWeight(s.Bold), s.TextColor(colors.textPrimary))
-					ui.Text(appName+" "+appVersion+" · a fast Linux launcher").
+					ui.Text(appName+" "+appVersion+" · a dead simple app launcher for Linux").
 						Style(s.FontSize(m.v(12)), s.TextColor(colors.textTertiary))
 				})
 				settingsButton(m, "Done", l.closeSettings)
 			})
 
 			settingsCard(m, "General", func() {
-				settingsRow(m, "Show Cue", "The global shortcut that opens the palette from any app.", func() {
+				settingsRow(m, "Show modspace", "The global shortcut that opens the palette from any app.", func() {
 					ui.ShortcutRecorder(shortcut).
 						OnRecording(func(on bool) {
 							if on {
@@ -119,10 +119,10 @@ func (l *launcher) settingsView() {
 							}
 							status.Set("")
 						}).
-						Label("Show Cue").
+						Label("Show modspace").
 						Style(s.Width(m.v(196)))
 				})
-				settingsRow(m, "Open at Login", "Start Cue quietly when you log in.", func() {
+				settingsRow(m, "Open at Login", "Start modspace quietly when you log in.", func() {
 					ui.Switch(login, "").Label("Open at Login")
 				})
 				settingsRow(m, "Interface Scale", "100% by default; set \"scale\" in the config file to enlarge the palette.", func() {
@@ -169,7 +169,7 @@ func (l *launcher) settingsView() {
 						l.usageRev.Update(func(n int) int { return n + 1 })
 						status.Set("Learned usage was cleared.")
 					})
-					settingsButton(m, "Quit Cue", func() { mygo.App.Quit() })
+					settingsButton(m, "Quit modspace", func() { mygo.App.Quit() })
 				})
 			})
 
@@ -321,7 +321,7 @@ func (l *launcher) glassSelect(m paletteMetrics) {
 }
 
 // rendererSelect is the GPU / CPU renderer dropdown. The renderer is chosen
-// before GTK starts, so a change takes effect when Cue restarts.
+// before GTK starts, so a change takes effect when modspace restarts.
 func (l *launcher) rendererSelect(m paletteMetrics, status *ui.Signal[string]) {
 	choice := ui.NewSignal(parseRenderer(l.cfg.Renderer))
 	sel := ui.SelectBase(choice)
@@ -364,7 +364,7 @@ func (l *launcher) rendererSelect(m paletteMetrics, status *ui.Signal[string]) {
 		}
 		l.cfg.Renderer = parseRenderer(id)
 		_ = l.cfg.save()
-		status.Set("Restart Cue to apply the renderer.")
+		status.Set("Restart modspace to apply the renderer.")
 	})
 }
 

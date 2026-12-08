@@ -81,11 +81,11 @@ func TestDetectURL(t *testing.T) {
 	}
 }
 
-func TestAppEntriesSkipCueAndDedupe(t *testing.T) {
+func TestAppEntriesSkipModspaceAndDedupe(t *testing.T) {
 	apps := []mygo.InstalledApp{
 		{Name: "Firefox", ID: "firefox.desktop", Path: "/a/firefox.desktop"},
 		{Name: "Firefox", ID: "firefox.desktop", Path: "/a/firefox.desktop"},
-		{Name: "Cue", ID: "dev.cue.launcher.desktop", Path: "/a/cue.desktop"},
+		{Name: "modspace", ID: "dev.modspace.launcher.desktop", Path: "/a/modspace.desktop"},
 	}
 	got := appEntries(apps)
 	if len(got) != 1 || got[0].name != "Firefox" {

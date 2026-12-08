@@ -19,7 +19,7 @@ type usage struct {
 	Last  int64 `json:"last"` // Unix seconds
 }
 
-// config is Cue's state on disk, under $XDG_CONFIG_HOME/cue/config.json.
+// config is modspace's state on disk, under $XDG_CONFIG_HOME/modspace/config.json.
 type config struct {
 	Version   int              `json:"version"`
 	Shortcut  string           `json:"shortcut,omitempty"`
@@ -27,7 +27,7 @@ type config struct {
 	Usage     map[string]usage `json:"usage,omitempty"`
 	// Scale overrides the display-derived interface scale (0 picks it).
 	Scale float64 `json:"scale,omitempty"`
-	// Theme is the id of the selected JSON theme; empty means "cue".
+	// Theme is the id of the selected JSON theme; empty means "modspace".
 	Theme string `json:"theme,omitempty"`
 	// Glass is the Liquid Glass level: off, subtle, regular or strong.
 	Glass string `json:"glass,omitempty"`
@@ -54,14 +54,35 @@ func defaultConfig() *config {
 	return &config{Version: 1, Usage: map[string]usage{}}
 }
 
-// configPath is $XDG_CONFIG_HOME/cue/config.json.
-func configPath() string {
+// legacyConfigPath is the old app's config, read once to migrate settings.
+func legacyConfigPath() string {
 	dir, err := os.UserConfigDir()
 	if err != nil {
 		home, _ := os.UserHomeDir()
 		dir = filepath.Join(home, ".config")
 	}
 	return filepath.Join(dir, "cue", "config.json")
+}
+
+func migrateThemeID(id string) string {
+	switch id {
+	case "cue":
+		return "modspace"
+	case "cue-light":
+		return "modspace-light"
+	default:
+		return id
+	}
+}
+
+// configPath is $XDG_CONFIG_HOME/modspace/config.json.
+func configPath() string {
+	dir, err := os.UserConfigDir()
+	if err != nil {
+		home, _ := os.UserHomeDir()
+		dir = filepath.Join(home, ".config")
+	}
+	return filepath.Join(dir, "modspace", "config.json")
 }
 
 // loadConfig reads the saved state. A missing file is a fresh start, and
@@ -71,14 +92,28 @@ func loadConfig(path string) *config {
 	c.path = path
 	data, err := os.ReadFile(path)
 	if errors.Is(err, os.ErrNotExist) {
+		if legacy := legacyConfigPath(); legacy != path {
+			if legacyData, legacyErr := os.ReadFile(legacy); legacyErr == nil {
+				if legacyErr := json.Unmarshal(legacyData, c); legacyErr == nil {
+					c.path = path
+					c.Theme = migrateThemeID(c.Theme)
+					if c.Usage == nil {
+						c.Usage = map[string]usage{}
+					}
+					c.Favorites = dedupeStrings(c.Favorites)
+					_ = c.save()
+					return c
+				}
+			}
+		}
 		return c
 	}
 	if err != nil {
-		log.Printf("cue: reading %s: %v", path, err)
+		log.Printf("modspace: reading %s: %v", path, err)
 		return c
 	}
 	if err := json.Unmarshal(data, c); err != nil {
-		log.Printf("cue: %s is corrupt (%v); starting fresh", path, err)
+		log.Printf("modspace: %s is corrupt (%v); starting fresh", path, err)
 		_ = os.Rename(path, path+".bad")
 		fresh := defaultConfig()
 		fresh.path = path

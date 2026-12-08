@@ -65,7 +65,7 @@ func readX11PNGSync() []byte {
 	if !ok {
 		return nil
 	}
-	property, ok := atom("CUE_CLIPBOARD_IMAGE")
+	property, ok := atom("MODSPACE_CLIPBOARD_IMAGE")
 	if !ok {
 		return nil
 	}

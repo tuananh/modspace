@@ -1,13 +1,13 @@
-# Cue — Linux launcher.
+# modspace — Linux launcher.
 #
-#   make            build bin/cue
+#   make            build bin/modspace
 #   make run        run the development app
 #   make test       run the test suite
-#   make install    package and install system-wide (/usr/bin/cue)
+#   make install    package and install system-wide (/usr/bin/modspace)
 #   make clean      remove build output
 
 GO          ?= go
-BIN         ?= bin/cue
+BIN         ?= bin/modspace
 BUILD_DIR   ?= build
 PACKAGE_DIR ?= $(BUILD_DIR)/linux-amd64
 GOFLAGS     ?= -trimpath
@@ -23,7 +23,7 @@ SUDO        ?= sudo
 
 all: build
 
-## build: compile the app to bin/cue
+## build: compile the app to bin/modspace
 build:
 	@mkdir -p $(dir $(BIN))
 	$(GO) build $(GOFLAGS) -o $(BIN) .
@@ -53,23 +53,23 @@ package:
 
 ## install: package, then install to /usr/bin (asks for sudo)
 install: package
-	$(SUDO) install -Dm755 $(PACKAGE_DIR)/cue $(DESTDIR)$(BINDIR)/cue
-	$(SUDO) install -Dm644 $(PACKAGE_DIR)/cue.desktop $(DESTDIR)$(DATADIR)/applications/cue.desktop
-	$(SUDO) install -Dm644 $(PACKAGE_DIR)/cue-256x256.png $(DESTDIR)$(DATADIR)/icons/hicolor/256x256/apps/cue.png
-	$(SUDO) install -Dm644 $(PACKAGE_DIR)/cue-512x512.png $(DESTDIR)$(DATADIR)/icons/hicolor/512x512/apps/cue.png
+	$(SUDO) install -Dm755 $(PACKAGE_DIR)/modspace $(DESTDIR)$(BINDIR)/modspace
+	$(SUDO) install -Dm644 $(PACKAGE_DIR)/modspace.desktop $(DESTDIR)$(DATADIR)/applications/modspace.desktop
+	$(SUDO) install -Dm644 $(PACKAGE_DIR)/modspace-256x256.png $(DESTDIR)$(DATADIR)/icons/hicolor/256x256/apps/modspace.png
+	$(SUDO) install -Dm644 $(PACKAGE_DIR)/modspace-512x512.png $(DESTDIR)$(DATADIR)/icons/hicolor/512x512/apps/modspace.png
 	-$(SUDO) gtk-update-icon-cache -q -t -f $(DESTDIR)$(DATADIR)/icons/hicolor 2>/dev/null
 	-$(SUDO) update-desktop-database $(DESTDIR)$(DATADIR)/applications 2>/dev/null
-	@echo "Installed Cue: $(DESTDIR)$(BINDIR)/cue"
+	@echo "Installed modspace: $(DESTDIR)$(BINDIR)/modspace"
 
 ## uninstall: remove the system install, leaving its settings
 uninstall:
-	$(SUDO) rm -f $(DESTDIR)$(BINDIR)/cue
-	$(SUDO) rm -f $(DESTDIR)$(DATADIR)/applications/cue.desktop
-	$(SUDO) rm -f $(DESTDIR)$(DATADIR)/icons/hicolor/256x256/apps/cue.png
-	$(SUDO) rm -f $(DESTDIR)$(DATADIR)/icons/hicolor/512x512/apps/cue.png
+	$(SUDO) rm -f $(DESTDIR)$(BINDIR)/modspace
+	$(SUDO) rm -f $(DESTDIR)$(DATADIR)/applications/modspace.desktop
+	$(SUDO) rm -f $(DESTDIR)$(DATADIR)/icons/hicolor/256x256/apps/modspace.png
+	$(SUDO) rm -f $(DESTDIR)$(DATADIR)/icons/hicolor/512x512/apps/modspace.png
 	-$(SUDO) gtk-update-icon-cache -q -t -f $(DESTDIR)$(DATADIR)/icons/hicolor 2>/dev/null
 	-$(SUDO) update-desktop-database $(DESTDIR)$(DATADIR)/applications 2>/dev/null
-	@echo "Removed Cue from $(DESTDIR)$(BINDIR)"
+	@echo "Removed modspace from $(DESTDIR)$(BINDIR)"
 
 ## clean: remove build output
 clean:

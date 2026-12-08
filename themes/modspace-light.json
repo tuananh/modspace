@@ -1,6 +1,6 @@
 {
-  "id": "cue-light",
-  "name": "Cue Light",
+  "id": "modspace-light",
+  "name": "modspace Light",
   "dark": false,
   "panelTop": "#f5f5f7",
   "panelBottom": "#e7e7ec",

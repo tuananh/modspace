@@ -58,7 +58,7 @@ func (l *launcher) menuRow(i int, item menuItem) {
 	})
 }
 
-// aboutOverlay is Cue's own about card, drawn in the palette rather than in
+// aboutOverlay is modspace's own about card, drawn in the palette rather than in
 // a system alert, in the palette itself.
 func (l *launcher) aboutOverlay() {
 	m := l.metrics
@@ -80,11 +80,11 @@ func (l *launcher) aboutOverlay() {
 			ui.Text(appName).Style(s.FontSize(m.v(22)), s.FontWeight(s.Bold), s.TextColor(colors.textPrimary), s.AlignSelf(s.Center))
 			ui.Text("Version "+appVersion).Style(s.FontSize(m.v(11.5)), s.TextColor(colors.textTertiary), s.AlignSelf(s.Center))
 			ui.Text("Emoji data © Unicode, Inc. / CLDR").Style(s.FontSize(m.v(10.5)), s.TextColor(colors.textTertiary), s.AlignSelf(s.Center))
-			ui.Text("A fast Linux launcher. Search your applications and system commands from one quiet palette.").
+			ui.Text("A dead simple app launcher for Linux.").
 				Style(s.FontSize(m.v(13)), s.TextColor(colors.textSecondary), s.TextAlign(s.Center), s.LineHeight(1.4), s.Padding(0, m.v(4)))
 			ui.Row().Style(s.Gap(m.v(8)), s.Align(s.Center), s.Justify(s.Center), s.Padding(m.v(6), 0)).Children(func() {
 				ui.Icon(glyphKeyboard).Style(s.Width(m.v(16)), s.Height(m.v(16)), s.TextColor(colors.textSecondary))
-				ui.Text("Show Cue").Style(s.FontSize(m.v(12.5)), s.TextColor(colors.textSecondary))
+				ui.Text("Show modspace").Style(s.FontSize(m.v(12.5)), s.TextColor(colors.textSecondary))
 				ui.Text(l.shortcut).Style(l.look.keyCap, s.Padding(0, m.v(6)))
 			})
 			ui.Row().Style(

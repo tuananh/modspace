@@ -103,8 +103,9 @@ func init() {
 
 // useTheme selects a theme by id for this process.
 func useTheme(id string) {
+	id = migrateThemeID(id)
 	if id == "" {
-		id = "cue"
+		id = "modspace"
 	}
 	for _, th := range themeCatalog {
 		if th.ID == id {
@@ -114,7 +115,7 @@ func useTheme(id string) {
 		}
 	}
 	for _, th := range themeCatalog {
-		if th.ID == "cue" {
+		if th.ID == "modspace" {
 			activeTheme = th
 			colors = th.colors
 			return
@@ -138,12 +139,12 @@ func loadThemes() []theme {
 			}
 			data, readErr := embeddedThemes.ReadFile("themes/" + entry.Name())
 			if readErr != nil {
-				log.Printf("cue: theme %s: %v", entry.Name(), readErr)
+				log.Printf("modspace: theme %s: %v", entry.Name(), readErr)
 				continue
 			}
 			th, parseErr := parseTheme(data, fallback, strings.TrimSuffix(entry.Name(), ".json"))
 			if parseErr != nil {
-				log.Printf("cue: theme %s: %v", entry.Name(), parseErr)
+				log.Printf("modspace: theme %s: %v", entry.Name(), parseErr)
 				continue
 			}
 			if loaded[th.ID] {
@@ -161,12 +162,12 @@ func loadThemes() []theme {
 			}
 			data, readErr := os.ReadFile(filepath.Join(userDir, entry.Name()))
 			if readErr != nil {
-				log.Printf("cue: theme %s: %v", entry.Name(), readErr)
+				log.Printf("modspace: theme %s: %v", entry.Name(), readErr)
 				continue
 			}
 			th, parseErr := parseTheme(data, fallback, strings.TrimSuffix(entry.Name(), ".json"))
 			if parseErr != nil {
-				log.Printf("cue: theme %s: %v", entry.Name(), parseErr)
+				log.Printf("modspace: theme %s: %v", entry.Name(), parseErr)
 				continue
 			}
 			if loaded[th.ID] {
@@ -179,9 +180,9 @@ func loadThemes() []theme {
 	}
 	rank := func(id string) int {
 		switch id {
-		case "cue":
+		case "modspace":
 			return 0
-		case "cue-light":
+		case "modspace-light":
 			return 1
 		default:
 			return 2
@@ -219,7 +220,7 @@ func parseTheme(data []byte, fallback themeColors, fileID string) (theme, error)
 		}
 		parsed, err := s.ParseHex(value)
 		if err != nil {
-			log.Printf("cue: theme %s: %s: %v", th.ID, field, err)
+			log.Printf("modspace: theme %s: %s: %v", th.ID, field, err)
 			return
 		}
 		*target = parsed
@@ -262,8 +263,8 @@ func parseTheme(data []byte, fallback themeColors, fileID string) (theme, error)
 
 func fallbackTheme() theme {
 	return theme{
-		ID:     "cue",
-		Name:   "Cue Dark",
+		ID:     "modspace",
+		Name:   "modspace Dark",
 		Dark:   true,
 		colors: fallbackColors(),
 	}

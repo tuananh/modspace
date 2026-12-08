@@ -9,7 +9,7 @@ import (
 
 func TestConfigRoundTrip(t *testing.T) {
 	dir := t.TempDir()
-	path := filepath.Join(dir, "cue", "config.json")
+	path := filepath.Join(dir, "modspace", "config.json")
 	c := defaultConfig()
 	c.path = path
 	c.Favorites = []string{"app:a"}

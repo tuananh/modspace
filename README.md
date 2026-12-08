@@ -1,21 +1,20 @@
-<h1 align="center">Cue</h1>
+<h1 align="center">modspace</h1>
 
 <p align="center">
-  A fast Linux application launcher, drawn with
-  <a href="https://mygo.run">MyGo</a>'s native UI.
+  A dead simple app launcher for Linux,<br>
+  drawn with <a href="https://mygo.run">MyGo</a>'s native UI.
 </p>
 
-![Cue's command palette](docs/hero.jpg)
+![modspace's command palette](docs/hero.jpg)
 
-Cue is a fast Linux application launcher: one borderless palette,
-summoned from anywhere, that finds installed applications and the system
-commands Cue knows. Its look: a 750 × 475 palette at 100%, 12-point
-corners, a gradient and ink from its JSON theme, a floating header and
-footer, and configurable Liquid Glass over the main surface and its
-controls.
+modspace is a dead simple app launcher for Linux: one borderless palette,
+summoned from anywhere, that finds installed applications and system commands.
+Its look: a 750 × 475 palette at 100%, 12-point corners, a gradient and ink
+from its JSON theme, a floating header and footer, and configurable Liquid
+Glass over the main surface and its controls.
 
 It is written from scratch in Go. There is no Electron, no JavaScript and
-no webview: MyGo draws the whole interface on the GPU, and Cue starts in
+no webview: MyGo draws the whole interface on the GPU, and modspace starts in
 well under a second.
 
 ## What it does
@@ -27,18 +26,18 @@ well under a second.
 - **Commands for the everyday Linux actions**: open a terminal, open your
   files, System Settings, lock the screen, log out, restart, shut down,
   suspend, take a screenshot, toggle mute, turn the volume up or down,
-  set it to 0/25/50/75/100%, or type an exact percentage, and reach Cue's
+  set it to 0/25/50/75/100%, or type an exact percentage, and reach modspace's
   own Preferences, About and Quit. Log out, Restart and Shut Down ask for
   confirmation first.
 - **Favorites and Suggestions**: pin an entry with `Ctrl+Shift+F`; the
   launcher learns what you open and puts it first. On a first run it
   suggests a few well-known applications it finds installed.
 - **Keyboard first**: arrow keys, `↵`, `Esc`, `Ctrl+K`, `Ctrl+P`,
-  `Ctrl+Shift+F`, `Ctrl+R` and `Ctrl+Q`. Cue dismisses when you click
+  `Ctrl+Shift+F`, `Ctrl+R` and `Ctrl+Q`. modspace dismisses when you click
   another window or press `Esc`; a focus change alone does not close it.
-- **JSON themes**: Cue Dark, Cue Light, Catppuccin Mocha, Catppuccin Latte
+- **JSON themes**: modspace Dark, modspace Light, Catppuccin Mocha, Catppuccin Latte
   and Monokai are built in, and custom themes load from
-  `~/.config/cue/themes/`. Switch them in Preferences.
+  `~/.config/modspace/themes/`. Switch them in Preferences.
 - **Liquid Glass**: the main surface, footer controls, menus, cards and the
   Quick Web chip use MyGo's glass material. Choose Off, Subtle, Regular or
   Strong in Preferences.
@@ -58,7 +57,7 @@ well under a second.
   tray icon where a notification-area host exists. The palette remembers
   where you moved it, across restarts too, and recenters only if that spot
   is no longer on a display.
-- **Warm start**: the app list and icons are cached under `~/.cache/cue`, so
+- **Warm start**: the app list and icons are cached under `~/.cache/modspace`, so
   later launches show the last result set immediately instead of scanning
   first.
 
@@ -86,7 +85,7 @@ no frontend toolchain.
 go run .
 
 # a binary for this machine
-go build -o cue .
+go build -o modspace .
 
 # package it: the executable, a .deb, an .rpm, a PKGBUILD, an archive and
 # install.sh, in build/linux-amd64/
@@ -101,39 +100,39 @@ palette once. Start it again (or press the shortcut) to summon it.
 
 ### Starting from i3
 
-To summon Cue with the i3 modifier instead of its own global shortcut, bind
+To summon modspace with the i3 modifier instead of its own global shortcut, bind
 it and give the launcher window the focus when it first appears:
 
 ```i3
 # replace the default "$mod+space focus mode_toggle" binding
-bindsym $mod+space exec --no-startup-id cue
-for_window [class="^cue$"] floating enable, border none, focus
+bindsym $mod+space exec --no-startup-id modspace
+for_window [class="^modspace$"] floating enable, border none, focus
 ```
 
-`cue` is fetched from `PATH`; with `make install` that is `/usr/bin/cue`. If
-Cue is already running, the second launch hands the command to it and the
+`modspace` is fetched from `PATH`; with `make install` that is `/usr/bin/modspace`. If
+modspace is already running, the second launch hands the command to it and the
 running palette is shown; the focus rule is what keeps the first launch from
 being handed back to the window that was active before.
 
 i3's `floating_modifier $mod` (present in the default config) makes the
 floating palette movable: hold `$mod` and drag it with the left mouse
-button. Cue keeps that position when it is hidden and shown again.
+button. modspace keeps that position when it is hidden and shown again.
 
 Or use the Makefile:
 
 ```sh
-make            # compile bin/cue
+make            # compile bin/modspace
 make run        # go run .
 make test       # go test ./...
 make package    # build/linux-amd64/ artifacts
 make install    # package, then install system-wide to /usr/bin (sudo)
-make uninstall  # remove /usr/bin/cue and its menu entry (sudo)
+make uninstall  # remove /usr/bin/modspace and its menu entry (sudo)
 make clean      # remove bin/, build/ and .mygo/
 make help       # list every target
 ```
 
-`make install` asks for sudo and puts the launcher at `/usr/bin/cue`, its
-desktop entry at `/usr/share/applications/cue.desktop`, and its icons under
+`make install` asks for sudo and puts the launcher at `/usr/bin/modspace`, its
+desktop entry at `/usr/share/applications/modspace.desktop`, and its icons under
 `/usr/share/icons/hicolor/`. `make uninstall` removes them. Use
 `PREFIX=/usr/local` for another prefix, or `DESTDIR=/tmp/stage SUDO=` to
 stage an install without root. The archive's `install.sh` remains available
@@ -141,10 +140,10 @@ for a per-user install in `~/.local` if you prefer that.
 
 ## The shortcut
 
-Cue tries, in order, the shortcut saved in its config, then `Super+Space`,
+modspace tries, in order, the shortcut saved in its config, then `Super+Space`,
 `Ctrl+Space`, `Alt+Shift+Space` and `Ctrl+Alt+Space`, and keeps the first
 one the desktop does not already own. On most i3 and Xfce setups that is
-`Ctrl+Space`. Change it in **Preferences → Show Cue**: click the field and
+`Ctrl+Space`. Change it in **Preferences → Show modspace**: click the field and
 press the chord you want.
 
 ## Keys
@@ -160,13 +159,13 @@ press the chord you want.
 | `Ctrl+Shift+F` | add or remove the selected row from Favorites |
 | `Ctrl+P` | Preferences |
 | `Ctrl+R` | rescan installed applications |
-| `Ctrl+Q` | quit Cue |
+| `Ctrl+Q` | quit modspace |
 | `Ctrl+↵` | show the selected application's desktop entry in the file manager |
 | `Ctrl+C` | copy the selected name (or path) |
 
 ## Clipboard history
 
-Copy text, a link, a color, a file or an image while Cue is running, then
+Copy text, a link, a color, a file or an image while modspace is running, then
 run **Clipboard History** from the search field. The left column groups
 entries by day; the right shows a preview and its type, source, size, image
 dimensions and copy time. The **All Types** dropdown filters to text, links,
@@ -174,11 +173,11 @@ colors, files or images, and the search field filters the history. `Enter`
 or **Copy to Clipboard** puts the selected entry back on the clipboard and
 closes the palette.
 
-Cue keeps at most 100 entries, moves repeated copies back to the top, ignores
+modspace keeps at most 100 entries, moves repeated copies back to the top, ignores
 clips it writes itself for a moment, and truncates very large text. Image
-clips are capped at 8 MB and eight entries. On X11, Cue reads the image/png
+clips are capped at 8 MB and eight entries. On X11, modspace reads the image/png
 selection directly in Go, including INCR transfers, so no helper binary is
-needed. The history is stored at `~/.local/share/cue/clipboard.json` with mode `0600`; image files live beside
+needed. The history is stored at `~/.local/share/modspace/clipboard.json` with mode `0600`; image files live beside
 it in `clipboard-images/` with mode `0600`. Neither is logged.
 **Actions → Clear Clipboard History** removes both from disk.
 
@@ -217,13 +216,13 @@ for a later release. The data and its license are in [`emoji/`](emoji/).
 ## Startup and cache
 
 The first launch has no cache and scans the installed applications and
-their icons. Cue publishes the application names as soon as the desktop
+their icons. modspace publishes the application names as soon as the desktop
 entries are listed, then decodes the icons in the background, so results do
 not wait on the slower icon pass.
 
-That scan writes the app list to `~/.cache/cue/apps.json` and each icon to
-`~/.cache/cue/icons/`. Icons are cached per GTK icon theme; changing the
-icon theme and summoning Cue (or pressing `Ctrl+R`) reloads them for the new
+That scan writes the app list to `~/.cache/modspace/apps.json` and each icon to
+`~/.cache/modspace/icons/`. Icons are cached per GTK icon theme; changing the
+icon theme and summoning modspace (or pressing `Ctrl+R`) reloads them for the new
 theme. A later launch loads the list and icons before its first frame; on
 this machine the palette and its cached results appear in roughly 120–150 ms.
 The cache is considered fresh for five minutes, after which the next summon
@@ -232,16 +231,16 @@ rescans. The cache directory is safe to delete.
 
 ## Renderer
 
-Cue draws with the GPU by default. Preferences → **Renderer** can switch to
+modspace draws with the GPU by default. Preferences → **Renderer** can switch to
 **CPU (lower memory)**, which avoids Mesa's Vulkan/LLVM stack and lowers
 memory use, at the cost of drawing the UI on the CPU. The renderer is chosen
-before GTK starts, so the change applies when Cue restarts.
+before GTK starts, so the change applies when modspace restarts.
 
 ## Configuration
 
-Cue stores its state in `$XDG_CONFIG_HOME/cue/config.json` — normally
-`~/.config/cue/config.json`. It is written atomically and is safe to edit
-while Cue is not running.
+modspace stores its state in `$XDG_CONFIG_HOME/modspace/config.json` — normally
+`~/.config/modspace/config.json`. It is written atomically and is safe to edit
+while modspace is not running.
 
 ```json
 {
@@ -263,7 +262,7 @@ while Cue is not running.
 - `shortcut` is an accelerator such as `Super+Space` or `Ctrl+Alt+K`.
 - `favorites` are entry IDs: `app:<desktop file>` or `cmd:<command>`.
 - `scale` enlarges the palette (`1`, or absent, is 100%; `1.25` is 125%).
-- `theme` is the id of the selected theme (`cue` by default).
+- `theme` is the id of the selected theme (`modspace` by default).
 - `glass` is `off`, `subtle`, `regular` or `strong`.
 - `renderer` is `gpu` (default) or `cpu` (lower memory; applies after restart).
 - `pinnedEmoji` is the ordered list of pinned emoji characters.
@@ -274,7 +273,7 @@ while Cue is not running.
 - `windowX`, `windowY` and `windowSet` store the palette's last position.
 
 **Preferences** also has buttons to open the config file, reset the learned
-usage, and quit Cue.
+usage, and quit modspace.
 
 ## How the look is made
 
@@ -284,7 +283,7 @@ palette is 100% by default on every display; set `"scale": 1.25` (or
 another factor) in the config to make it larger.
 
 The surface is a vertical gradient from the selected theme, with its ink,
-selection, borders and button colors from the same JSON. Cue Dark uses
+selection, borders and button colors from the same JSON. modspace Dark uses
 `#26262c` to `#141417`; Catppuccin, Monokai and custom themes supply their
 own. The window is clipped to the same 12-point corner as the rows and
 bars.
@@ -301,12 +300,12 @@ a second window.
 
 ## Themes
 
-Cue ships with five JSON themes:
+modspace ships with five JSON themes:
 
 | Theme | Id |
 | --- | --- |
-| Cue Dark | `cue` |
-| Cue Light | `cue-light` |
+| modspace Dark | `modspace` |
+| modspace Light | `modspace-light` |
 | Catppuccin Mocha | `catppuccin-mocha` |
 | Catppuccin Latte | `catppuccin-latte` |
 | Monokai | `monokai` |
@@ -316,12 +315,12 @@ instantly, with no restart or flash. The selection is saved as `"theme"` in
 the config.
 
 <p align="center">
-  <img src="docs/cue-light.png" width="49%" alt="The Cue Light theme" />
+  <img src="docs/modspace-light.png" width="49%" alt="The modspace Light theme" />
 </p>
 
-Custom themes are JSON files in `~/.config/cue/themes/`. Each theme needs an
+Custom themes are JSON files in `~/.config/modspace/themes/`. Each theme needs an
 `id` and a `name`; the other fields are optional, and any field left out
-falls back to Cue Dark. Color values accept `#rgb`, `#rgba`, `#rrggbb` and
+falls back to modspace Dark. Color values accept `#rgb`, `#rgba`, `#rrggbb` and
 `#rrggbbaa`:
 
 ```json
@@ -343,18 +342,18 @@ falls back to Cue Dark. Color values accept `#rgb`, `#rgba`, `#rrggbb` and
 ```
 
 The full schema is visible in the files under [`themes/`](themes/). New
-custom files appear after Cue restarts. A dark theme sets the app's system
+custom files appear after modspace restarts. A dark theme sets the app's system
 appearance preference to dark; a light theme such as Catppuccin Latte sets
 it to light.
 
 ## Glass
 
-Cue uses MyGo's Liquid Glass on the main palette surface, the footer menu
+modspace uses MyGo's Liquid Glass on the main palette surface, the footer menu
 button and action capsule, the Quick Web chip, menus and cards. The
 **Glass** dropdown in Preferences sets it to **Off**, **Subtle**,
 **Regular** or **Strong** and applies the change instantly.
 
-Because Cue does not capture the desktop, the main surface is glass over the
+Because modspace does not capture the desktop, the main surface is glass over the
 theme's own gradient rather than a blur of the windows behind it. It still
 gets the glass rim, refraction and tint; the theme's `glass` color controls
 its tint, and the four levels change its clarity. A true desktop blur would
@@ -372,7 +371,7 @@ need a compositor or a captured backdrop.
 </p>
 <p align="center">
   <img src="docs/settings.png" width="49%" alt="Preferences" />
-  <img src="docs/about.png" width="49%" alt="About Cue" />
+  <img src="docs/about.png" width="49%" alt="About modspace" />
 </p>
 <p align="center">
   <img src="docs/confirm.png" width="49%" alt="Confirmation before shutting down" />
@@ -384,7 +383,7 @@ need a compositor or a captured backdrop.
 
 ## Scope
 
-Cue covers the launcher. It does not include clipboard history, notes, AI
+modspace covers the launcher. It does not include clipboard history, notes, AI
 chat, snippets, quicklinks, window management, an emoji picker, or a
 third-party extension ecosystem; those would each be a feature of their
 own.
@@ -402,7 +401,7 @@ display with the pointer.
 
 ## Credits and license
 
-Cue's UI toolkit, launcher panel, global shortcuts and application
+modspace's UI toolkit, launcher panel, global shortcuts and application
 discovery come from [MyGo](https://mygo.run) by egoist.
 
-Cue is licensed under AGPL-3.0. See [LICENSE](LICENSE).
+modspace is licensed under AGPL-3.0. See [LICENSE](LICENSE).

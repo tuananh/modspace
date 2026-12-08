@@ -1,17 +1,17 @@
 {
-  "name": "Cue",
-  "slug": "cue",
-  "identifier": "dev.cue.launcher",
+  "name": "modspace",
+  "slug": "modspace",
+  "identifier": "dev.modspace.launcher",
   "version": "0.1.0",
   "license": "AGPL-3.0",
-  "copyright": "\u00a9 2026 Cue contributors",
+  "copyright": "\u00a9 2026 modspace contributors",
   "out": "build",
   "linux": {
-    "comment": "A fast Linux application launcher for apps and system commands",
+    "comment": "A dead simple app launcher for Linux",
     "categories": [
       "Utility"
     ],
     "webview": false,
-    "command": "cue"
+    "command": "modspace"
   }
 }

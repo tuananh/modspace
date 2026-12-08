@@ -8,7 +8,7 @@ import (
 )
 
 func TestThemeCatalog(t *testing.T) {
-	for _, id := range []string{"cue", "cue-light", "catppuccin-mocha", "catppuccin-latte", "monokai"} {
+	for _, id := range []string{"modspace", "modspace-light", "catppuccin-mocha", "catppuccin-latte", "monokai"} {
 		if _, ok := themeByID(id); !ok {
 			t.Errorf("theme %q is missing", id)
 		}
@@ -67,11 +67,11 @@ func TestViewThemePicker(t *testing.T) {
 	if err := tt.Focus("Search apps and commands"); err != nil {
 		t.Fatal(err)
 	}
-	tt.Type("cue preferences")
+	tt.Type("modspace preferences")
 	tt.Frame()
 	tt.Key(0, ui.KeyEnter) // Enter opens the selected Preferences command.
 	tt.Frame()
-	if !tt.HasText("Cue Dark") {
+	if !tt.HasText("modspace Dark") {
 		t.Fatalf("no theme dropdown: %v", tt.Texts())
 	}
 	if !tt.HasText("Glass") {
@@ -84,7 +84,7 @@ func TestViewThemePicker(t *testing.T) {
 		t.Fatal(err)
 	}
 	tt.Frame()
-	if !tt.HasText("Catppuccin Mocha") || !tt.HasText("Cue Light") || !tt.HasText("Monokai") {
+	if !tt.HasText("Catppuccin Mocha") || !tt.HasText("modspace Light") || !tt.HasText("Monokai") {
 		t.Fatalf("no theme choices: %v", tt.Texts())
 	}
 }

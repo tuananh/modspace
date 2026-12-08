@@ -146,7 +146,7 @@ func TestViewSettingsScreen(t *testing.T) {
 	l, _, tt := testLauncher(t)
 	tt.Key(ui.Ctrl, ui.KeyP)
 	tt.Frame()
-	if !tt.HasText("Show Cue") || !tt.HasText("Open at Login") {
+	if !tt.HasText("Show modspace") || !tt.HasText("Open at Login") {
 		t.Fatalf("no settings screen: %v", tt.Texts())
 	}
 	if !l.settingsOpen.Peek() {
@@ -157,7 +157,7 @@ func TestViewSettingsScreen(t *testing.T) {
 	if l.settingsOpen.Peek() {
 		t.Fatal("escape did not clear settingsOpen")
 	}
-	if tt.HasText("Show Cue") {
+	if tt.HasText("Show modspace") {
 		t.Fatalf("escape did not close settings: %v", tt.Texts())
 	}
 	if !tt.HasText("Favorites") {

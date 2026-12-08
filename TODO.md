@@ -1,4 +1,4 @@
-# Cue TODO
+# modspace TODO
 
 Planned features, in rough priority order. Each feature is a complete slice:
 data, palette UI, keyboard flow, persistence, tests, documentation and a
@@ -16,15 +16,15 @@ back on the clipboard with one selection.
 - [x] Show clips newest first, with a one-line preview and type.
 - [x] `Enter` on a clip writes it back to the clipboard and hides the
       palette.
-- [x] Watch the clipboard while Cue runs through MyGo:
+- [x] Watch the clipboard while modspace runs through MyGo:
   - [ ] X11: use XFixes selection notifications for `CLIPBOARD`.
   - [ ] Wayland: use `wl-paste --watch` when `wl-clipboard` is installed.
   - [ ] If neither is available, keep the command but explain that
         clipboard history is unavailable in Preferences.
-- [x] Ignore changes Cue makes itself for a moment.
+- [x] Ignore changes modspace makes itself for a moment.
 - [x] Deduplicate identical clips and move them to the top.
 - [x] Keep at most 100 entries.
-- [x] Store history at `~/.local/share/cue/clipboard.json` with mode `0600`,
+- [x] Store history at `~/.local/share/modspace/clipboard.json` with mode `0600`,
       written atomically.
 - [x] Add **Clear Clipboard History** to the clipboard Actions menu.
 - [ ] Add a pause/resume switch in Preferences.
@@ -52,7 +52,7 @@ back on the clipboard with one selection.
   identified from the clipboard owner, so do not promise automatic
   exclusion; offer pause and clear instead.
 - Add a config option for maximum entries and maximum clip size.
-- Do not capture selections made in Cue's own text field.
+- Do not capture selections made in modspace's own text field.
 
 ### Later
 
@@ -67,14 +67,14 @@ back on the clipboard with one selection.
 
 ### Done when
 
-- Copying text in another app makes it searchable in Cue within a second.
+- Copying text in another app makes it searchable in modspace within a second.
 - Selecting a clip copies it and hides the palette.
 - Pausing stops new entries; clearing removes them from disk.
 - Tests cover the storage and UI paths; the feature is documented.
 
 ## 2. Emoji search
 
-**Goal:** type a name, keyword or shortcode and copy an emoji from Cue.
+**Goal:** type a name, keyword or shortcode and copy an emoji from modspace.
 
 ### MVP
 
@@ -89,7 +89,7 @@ back on the clipboard with one selection.
 - [x] Show the current emoji's name on selection.
 - [x] `Enter` copies the emoji to the clipboard and hides the palette.
 - [ ] Keep the last 24 used emoji in a **Recent** row.
-- [ ] Store recents in Cue's existing config or data directory, capped and
+- [ ] Store recents in modspace's existing config or data directory, capped and
       written atomically.
 - [x] Add a no-results state.
 - [x] Tests for data loading, keyword ranking and pins; recents remain.
@@ -130,7 +130,7 @@ back on the clipboard with one selection.
       writing the clipboard, with X11 and Wayland implementations and a
       clear `ErrUnsupported` on platforms without one.
 - [ ] **Atomic user data:** a small helper for files under
-      `~/.local/share/cue` that creates parent directories, uses `0600`,
+      `~/.local/share/modspace` that creates parent directories, uses `0600`,
       writes a temporary file and renames it.
 - [ ] **Row kinds:** extend `entry`/`listRow` for clipboard and emoji
       results without making them look like launchable commands.
@@ -152,7 +152,7 @@ back on the clipboard with one selection.
   for the first release?
 - Should images and files be part of the clipboard MVP, or follow text?
 - Which Wayland compositors can use `wl-paste --watch` reliably, and should
-  Cue fall back to the data-control protocol where available?
+  modspace fall back to the data-control protocol where available?
 - Where should emoji data come from, and how large a binary size increase
   is acceptable?
 - Which shortcut, if any, should open clipboard history? A command avoids

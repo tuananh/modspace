@@ -22,7 +22,7 @@ const (
 )
 
 // entry is one row of the launcher: an installed application, one of
-// Cue's commands, or a query-driven fallback such as opening a pasted URL.
+// modspace's commands, or a query-driven fallback such as opening a pasted URL.
 type entry struct {
 	id       string
 	kind     kind
@@ -70,7 +70,7 @@ func appEntries(apps []mygo.InstalledApp) []entry {
 			continue
 		}
 		id := strings.TrimSuffix(app.ID, ".desktop")
-		if isCueItself(app) {
+		if isModspaceItself(app) {
 			continue
 		}
 		seenPath[app.Path] = true
@@ -92,12 +92,18 @@ func appEntries(apps []mygo.InstalledApp) []entry {
 	return out
 }
 
-// isCueItself keeps a packaged Cue out of its own results.
-func isCueItself(app mygo.InstalledApp) bool {
+// isModspaceItself keeps packaged copies of modspace out of its own results.
+func isModspaceItself(app mygo.InstalledApp) bool {
 	id := strings.ToLower(app.ID)
 	name := strings.ToLower(strings.TrimSpace(app.Name))
+	path := strings.ToLower(app.Path)
+	if strings.Contains(id, "dev.modspace.launcher") || strings.Contains(id, "modspace.desktop") ||
+		(name == "modspace" && strings.Contains(path, "modspace")) {
+		return true
+	}
+	// Hide a leftover package from before the rename.
 	return strings.Contains(id, "dev.cue.launcher") || strings.Contains(id, "cue.desktop") ||
-		(name == "cue" && strings.Contains(strings.ToLower(app.Path), "cue"))
+		(name == "cue" && strings.Contains(path, "cue"))
 }
 
 // loadIcons fills in the application icons, keeping the rows that already
@@ -129,7 +135,7 @@ func (l *launcher) loadIcons(entries []entry) []entry {
 	return out
 }
 
-// commandEntries is Cue's own command set: system actions, settings and the
+// commandEntries is modspace's own command set: system actions, settings and the
 // launcher itself.
 func (l *launcher) commandEntries() []entry {
 	home, _ := os.UserHomeDir()
@@ -320,7 +326,7 @@ func (l *launcher) commandEntries() []entry {
 			run:      func() error { return l.volumePreset(100) },
 		},
 		{
-			id: "cmd:preferences", kind: kindCommand, name: "Cue Preferences", subtitle: "Command",
+			id: "cmd:preferences", kind: kindCommand, name: "modspace Preferences", subtitle: "Command",
 			glyph: glyphSliders, tint: tintSlate,
 			keywords: []string{"settings", "preferences", "shortcut", "hotkey", "login", "options"},
 			keepOpen: true,
@@ -340,9 +346,9 @@ func (l *launcher) commandEntries() []entry {
 			},
 		},
 		{
-			id: "cmd:about", kind: kindCommand, name: "About Cue", subtitle: "Command",
+			id: "cmd:about", kind: kindCommand, name: "About modspace", subtitle: "Command",
 			glyph: glyphInfo, tint: tintSky,
-			keywords: []string{"about", "version", "info", "cue"},
+			keywords: []string{"about", "version", "info", "modspace"},
 			keepOpen: true,
 			run: func() error {
 				l.about.Set(true)
@@ -350,7 +356,7 @@ func (l *launcher) commandEntries() []entry {
 			},
 		},
 		{
-			id: "cmd:quit", kind: kindCommand, name: "Quit Cue", subtitle: "Command",
+			id: "cmd:quit", kind: kindCommand, name: "Quit modspace", subtitle: "Command",
 			glyph: glyphPower, tint: tintRed,
 			keywords: []string{"quit", "exit", "close"},
 			run: func() error {
@@ -596,7 +602,7 @@ func sectionsEqual(a, b []launcherSection) bool {
 	return true
 }
 
-// logf is log.Printf with Cue's prefix.
+// logf is log.Printf with modspace's prefix.
 func logf(format string, args ...any) {
-	log.Printf("cue: "+format, args...)
+	log.Printf("modspace: "+format, args...)
 }

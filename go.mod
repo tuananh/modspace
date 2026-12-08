@@ -1,4 +1,4 @@
-module cue
+module modspace
 
 go 1.27.4
 

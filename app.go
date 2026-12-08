@@ -16,12 +16,11 @@ import (
 
 	"github.com/egoist/mygo"
 	s "github.com/egoist/mygo/style"
-	"github.com/egoist/mygo/transfer"
 	"github.com/egoist/mygo/ui"
 )
 
 const (
-	appName    = "Cue"
+	appName    = "modspace"
 	appVersion = "0.1.0"
 )
 
@@ -545,7 +544,7 @@ func (l *launcher) footerBar() {
 			s.Align(s.Center), s.Justify(s.Center), s.Cursor(s.CursorPointer),
 		)
 		circle = l.glassify(circle, true)
-		circle.Role(ui.RoleButton).Label("Cue menu").Focusable().
+		circle.Role(ui.RoleButton).Label("modspace menu").Focusable().
 			OnClick(l.openOptions).
 			Children(func() {
 				ui.Icon(glyphMenu).Style(s.Width(m.v(16)), s.Height(m.v(16)), s.TextColor(colors.textPrimary))
@@ -951,8 +950,8 @@ func (l *launcher) optionMenu() []menuItem {
 		{label: "Preferences…", shortcut: "Ctrl+P", glyph: glyphSliders, run: l.openSettings},
 		{label: "Reload Applications", shortcut: "Ctrl+R", glyph: glyphRefresh, run: func() { l.reloadApps(true) }},
 		{label: "Open at Login", glyph: glyphLogin, checked: l.openAtLogin(), run: l.toggleOpenAtLogin},
-		{label: "About Cue", glyph: glyphInfo, run: func() { l.about.Set(true) }},
-		{label: "Quit Cue", shortcut: "Ctrl+Q", glyph: glyphPower, run: mygo.App.Quit},
+		{label: "About modspace", glyph: glyphInfo, run: func() { l.about.Set(true) }},
+		{label: "Quit modspace", shortcut: "Ctrl+Q", glyph: glyphPower, run: mygo.App.Quit},
 	}
 }
 
@@ -1026,9 +1025,9 @@ func (l *launcher) toggleOpenAtLogin() {
 		return
 	}
 	if on {
-		l.showToast("Cue opens at login", toastSuccess)
+		l.showToast("modspace opens at login", toastSuccess)
 	} else {
-		l.showToast("Cue does not open at login", toastPlain)
+		l.showToast("modspace does not open at login", toastPlain)
 	}
 }
 
@@ -1190,7 +1189,7 @@ func (l *launcher) logOut() error {
 	return errors.New("could not find how to log out")
 }
 
-// startDetached starts a program and lets it outlive Cue.
+// startDetached starts a program and lets it outlive modspace.
 func startDetached(args ...string) error {
 	if len(args) == 0 {
 		return errors.New("empty command")
@@ -1258,7 +1257,7 @@ func (l *launcher) takeFocusBack() {
 }
 
 // measureFrameOffset learns how far the window manager's frame moves the
-// content from the position Cue requested.
+// content from the position modspace requested.
 func (l *launcher) measureFrameOffset(requestedX, requestedY int) {
 	l.after(120*time.Millisecond, func() {
 		if l.panel == nil || l.quitting {
@@ -1508,7 +1507,7 @@ func (l *launcher) setShortcut(accel string) error {
 	return nil
 }
 
-// setUpTray gives Cue an icon in the notification area where the desktop
+// setUpTray gives modspace an icon in the notification area where the desktop
 // has one. A failure is not fatal: the shortcut is the main way in.
 func (l *launcher) setUpTray() {
 	icon, err := trayIcon()
@@ -1523,7 +1522,7 @@ func (l *launcher) setUpTray() {
 	}
 	l.tray = tray
 	menu := mygo.NewMenu([]*mygo.MenuItem{
-		{Label: "Show Cue", Accelerator: l.shortcut, Click: func(*mygo.MenuItem, *mygo.Window) { l.show() }},
+		{Label: "Show modspace", Accelerator: l.shortcut, Click: func(*mygo.MenuItem, *mygo.Window) { l.show() }},
 		{Label: "Preferences…", Click: func(*mygo.MenuItem, *mygo.Window) { l.openSettings() }},
 		{Label: "Reload Applications", Click: func(*mygo.MenuItem, *mygo.Window) { l.reloadApps(true) }},
 		mygo.Separator(),
@@ -1533,7 +1532,7 @@ func (l *launcher) setUpTray() {
 			}
 		}},
 		mygo.Separator(),
-		{Label: "About Cue", Click: func(*mygo.MenuItem, *mygo.Window) { l.show(); l.about.Set(true) }},
+		{Label: "About modspace", Click: func(*mygo.MenuItem, *mygo.Window) { l.show(); l.about.Set(true) }},
 		{Role: mygo.RoleQuit},
 	})
 	tray.SetMenu(menu)
@@ -1569,7 +1568,7 @@ func (l *launcher) ready() {
 		if l.quitting {
 			return
 		}
-		// Cue dismisses only for a click outside, never for a focus change
+		// modspace dismisses only for a click outside, never for a focus change
 		// on its own. A mod+drag also begins with a focus loss.
 		inside := pointerInWindow(l.panel)
 		dragging := windowDragHeld()
@@ -1595,28 +1594,6 @@ func (l *launcher) ready() {
 	l.registerShortcut()
 	l.setUpTray()
 	l.clipWatchOff = mygo.Clipboard.OnChanged(l.clipboardChanged)
-
-	if os.Getenv("CUE_DEBUG_CLIP") != "" {
-		for _, delay := range []time.Duration{2 * time.Second, 5 * time.Second} {
-			delay := delay
-			l.after(delay, func() {
-				fmts := mygo.Clipboard.Formats()
-				files, ferr := mygo.Clipboard.ReadFiles()
-				text := mygo.Clipboard.ReadText()
-				var directErr error
-				var directLen int
-				if d, err := mygo.Clipboard.Read(transfer.PNG); err != nil {
-					directErr = err
-				} else if b, err := d.Read(transfer.PNG); err != nil {
-					directErr = err
-				} else {
-					directLen = len(b)
-				}
-				image := mygo.Clipboard.ReadImage()
-				logf("debug clipboard after %s formats=%v files=%d filesErr=%v text=%d directPNG=%d directErr=%v image=%d", delay, fmts, len(files), ferr, len(text), directLen, directErr, len(image))
-			})
-		}
-	}
 	if !primed || !cacheFresh || missingIcons {
 		l.reloadApps(false)
 	}
@@ -1705,14 +1682,14 @@ func (l *launcher) suspend() error {
 	return errors.New("suspend needs systemd")
 }
 
-// takeScreenshot saves the screen to Pictures/Cue with the desktop's
+// takeScreenshot saves the screen to Pictures/modspace with the desktop's
 // screenshot tool. The palette is already hidden when it runs.
 func (l *launcher) takeScreenshot() error {
 	home, err := os.UserHomeDir()
 	if err != nil {
 		return err
 	}
-	dir := filepath.Join(home, "Pictures", "Cue")
+	dir := filepath.Join(home, "Pictures", "modspace")
 	if err := os.MkdirAll(dir, 0o755); err != nil {
 		return err
 	}

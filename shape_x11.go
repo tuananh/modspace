@@ -82,7 +82,7 @@ func loadX11Shape() (*x11Shape, error) {
 			!bind(&s.shapeRects, xext, "XShapeCombineRectangles") ||
 			!bind(&s.gtkNativeSurface, gtk, "gtk_native_get_surface") ||
 			!bind(&s.x11SurfaceXID, gtk, "gdk_x11_surface_get_xid") {
-			shapeErr = fmt.Errorf("cue: cannot bind the X11 shape calls")
+			shapeErr = fmt.Errorf("modspace: cannot bind the X11 shape calls")
 			return
 		}
 		shapeLib = s

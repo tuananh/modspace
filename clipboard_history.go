@@ -63,7 +63,7 @@ func clipboardHistoryPath() (string, error) {
 		}
 		dir = filepath.Join(home, ".local", "share")
 	}
-	return filepath.Join(dir, "cue", "clipboard.json"), nil
+	return filepath.Join(dir, "modspace", "clipboard.json"), nil
 }
 
 func clipKey(item clipItem) string {
@@ -391,7 +391,58 @@ func (l *launcher) clipBitmap(item clipItem, maxSide int) *ui.Bitmap {
 	return bmp
 }
 
+func legacyClipboardDir() string {
+	home, err := os.UserHomeDir()
+	if err != nil {
+		return ""
+	}
+	return filepath.Join(home, ".local", "share", "cue")
+}
+
+// migrateLegacyClipboard copies the old history and its images once, before
+// the renamed app reads its own data directory.
+func migrateLegacyClipboard() {
+	newPath, err := clipboardHistoryPath()
+	if err != nil {
+		return
+	}
+	if _, err := os.Stat(newPath); err == nil {
+		return
+	}
+	oldDir := legacyClipboardDir()
+	if oldDir == "" {
+		return
+	}
+	oldPath := filepath.Join(oldDir, "clipboard.json")
+	data, err := os.ReadFile(oldPath)
+	if err != nil {
+		return
+	}
+	if err := os.MkdirAll(filepath.Dir(newPath), 0o700); err != nil {
+		return
+	}
+	if err := os.WriteFile(newPath, data, 0o600); err != nil {
+		return
+	}
+	oldImages := filepath.Join(oldDir, "clipboard-images")
+	entries, err := os.ReadDir(oldImages)
+	if err != nil {
+		return
+	}
+	newImages := filepath.Join(filepath.Dir(newPath), "clipboard-images")
+	_ = os.MkdirAll(newImages, 0o700)
+	for _, entry := range entries {
+		if entry.IsDir() {
+			continue
+		}
+		if imageData, err := os.ReadFile(filepath.Join(oldImages, entry.Name())); err == nil {
+			_ = os.WriteFile(filepath.Join(newImages, entry.Name()), imageData, 0o600)
+		}
+	}
+}
+
 func (l *launcher) loadClips() {
+	migrateLegacyClipboard()
 	l.clips = loadClipHistory()
 }
 

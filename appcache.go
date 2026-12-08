@@ -29,16 +29,16 @@ type appCacheFile struct {
 	Apps    []cachedApp `json:"apps"`
 }
 
-func cueCacheDir() (string, error) {
+func modspaceCacheDir() (string, error) {
 	dir, err := os.UserCacheDir()
 	if err != nil {
 		return "", err
 	}
-	return filepath.Join(dir, "cue"), nil
+	return filepath.Join(dir, "modspace"), nil
 }
 
 func appCachePath() (string, error) {
-	dir, err := cueCacheDir()
+	dir, err := modspaceCacheDir()
 	if err != nil {
 		return "", err
 	}
@@ -128,7 +128,7 @@ func (l *launcher) iconPixels() int {
 }
 
 func iconCachePath(appPath string, px int, theme string) (string, error) {
-	dir, err := cueCacheDir()
+	dir, err := modspaceCacheDir()
 	if err != nil {
 		return "", err
 	}

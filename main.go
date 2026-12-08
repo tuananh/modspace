@@ -1,6 +1,6 @@
-// Cue is a Linux application launcher: one borderless palette, summoned
+// modspace is a Linux application launcher: one borderless palette, summoned
 // from anywhere, that finds installed applications and the system commands
-// Cue knows. It shows a 750×475 panel at 100% on a 26-point corner, a
+// modspace knows. It shows a 750×475 panel at 100% on a 26-point corner, a
 // gradient and ink from the selected JSON theme, a floating header and
 // footer, and Liquid Glass on the controls that float.
 package main
@@ -25,7 +25,7 @@ func main() {
 	} else {
 		mygo.Theme.SetSource(mygo.ThemeLight)
 	}
-	mygo.App.OnWindowAllClosed(func() {}) // the palette is a panel; Cue runs on
+	mygo.App.OnWindowAllClosed(func() {}) // the palette is a panel; modspace runs on
 
 	var l *launcher
 	mygo.App.OnSecondInstance(func([]string, string) {
