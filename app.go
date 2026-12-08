@@ -96,6 +96,7 @@ type launcher struct {
 	emojiCategory *ui.Signal[string]
 	emojiChosen   *ui.Signal[string]
 	emojiPinsRev  *ui.Signal[int]
+	emojiMemo     *ui.Memo[emojiResults]
 	themeRev      *ui.Signal[int]
 	toastMsg      *ui.Signal[*toast]
 
@@ -210,6 +211,10 @@ func (l *launcher) view() {
 		return buildSections(l.entries.Get(), l.query.Get(), l.favorites.Get(), l.cfg, l.now())
 	}, sectionsEqual)
 	l.rows = ui.NewMemoFunc(func() []listRow { return buildRows(l.sections.Get()) }, rowsEqual)
+	l.emojiMemo = ui.NewMemoFunc(func() emojiResults {
+		l.emojiPinsRev.Get()
+		return searchEmoji(l.query.Get(), l.emojiCategory.Get(), l.cfg.PinnedEmoji)
+	}, emojiResultsEqual)
 	l.scroll = ui.NewScrollState()
 
 	ui.WatchFunc(l.query.Get, func(q, prev string) {

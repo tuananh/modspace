@@ -39,7 +39,10 @@ func (l *launcher) closeEmoji() {
 }
 
 func (l *launcher) emojiResults() emojiResults {
-	return searchEmoji(l.query.Peek(), l.emojiCategory.Peek(), l.cfg.PinnedEmoji)
+	if l.emojiMemo == nil {
+		return searchEmoji(l.query.Peek(), l.emojiCategory.Peek(), l.cfg.PinnedEmoji)
+	}
+	return l.emojiMemo.Get()
 }
 
 func (l *launcher) emojiFlat() []emojiItem {
@@ -230,20 +233,7 @@ func (l *launcher) emojiContent() {
 		filtering := strings.TrimSpace(l.query.Get()) != ""
 
 		ui.Column().Style(s.Width(s.Fill), s.Gap(m.v(4))).Children(func() {
-			ui.Spacer().Style(s.Height(m.headerTop + m.headerHeight - m.v(18)))
-			ui.Row().Style(
-				s.Padding(m.v(7), m.v(8)), s.Align(s.Center), s.Gap(m.v(8)),
-			).Children(func() {
-				ui.Text(func() string {
-					l.emojiChosen.Get()
-					if item, ok := l.chosenEmoji(); ok {
-						return item.Char + "  " + item.Name
-					}
-					return "No emoji"
-				}).Style(s.Grow(1), s.SingleLine(true), s.FontSize(m.v(13)), s.TextColor(colors.textPrimary))
-				ui.Text("↵ copy · Ctrl+Shift+F pin").Style(s.FontSize(m.v(11)), s.TextColor(colors.textTertiary), s.NoShrink(true))
-			})
-
+			ui.Spacer().Style(s.Height(m.headerTop + m.headerHeight - m.v(8)))
 			grid := func(items []emojiItem) {
 				for start := 0; start < len(items); start += emojiColumns {
 					end := min(start+emojiColumns, len(items))

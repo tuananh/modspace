@@ -40,7 +40,8 @@ var emojiCategories = []struct {
 
 const (
 	emojiColumns     = 8
-	emojiRenderLimit = 480
+	emojiRenderLimit = 240
+	emojiQueryLimit  = 80
 )
 
 var (
@@ -161,7 +162,7 @@ func searchEmoji(query, category string, pins []string) emojiResults {
 	total := len(pinned) + len(matches)
 	limit := emojiRenderLimit
 	if q != "" {
-		limit = 240
+		limit = emojiQueryLimit
 	}
 	if limit < 1 {
 		limit = 1
@@ -191,4 +192,21 @@ func emojiFor(char string) (emojiItem, bool) {
 	loadEmoji()
 	item, ok := emojiByKey[char]
 	return item, ok
+}
+
+func emojiResultsEqual(a, b emojiResults) bool {
+	if a.total != b.total || a.truncated != b.truncated || len(a.pinned) != len(b.pinned) || len(a.rest) != len(b.rest) {
+		return false
+	}
+	for i := range a.pinned {
+		if a.pinned[i].Char != b.pinned[i].Char {
+			return false
+		}
+	}
+	for i := range a.rest {
+		if a.rest[i].Char != b.rest[i].Char {
+			return false
+		}
+	}
+	return true
 }

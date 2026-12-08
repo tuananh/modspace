@@ -79,7 +79,7 @@ func TestEmojiView(t *testing.T) {
 	l, _, tt := testLauncher(t)
 	l.openEmoji()
 	tt.Frame()
-	if !tt.HasText("All") || !tt.HasText("grinning face") {
+	if !tt.HasText("All") {
 		t.Fatalf("emoji view: %v", tt.Texts())
 	}
 	if !tt.HasText("grinning face") {
