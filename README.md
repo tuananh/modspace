@@ -9,7 +9,7 @@
 
 Cue is a fast Linux application launcher: one borderless palette,
 summoned from anywhere, that finds installed applications and the system
-commands Cue knows. Its look: a 750 × 475 palette at 100%, 26-point
+commands Cue knows. Its look: a 750 × 475 palette at 100%, 18-point
 corners, a gradient and ink from its JSON theme, a floating header and
 footer, and glass controls on a solid surface.
 
@@ -51,7 +51,7 @@ well under a second.
 
 - Linux, Go 1.27 or later, and GTK 4.14 or later. A GPU with Vulkan or
   OpenGL makes the drawing smooth; MyGo falls back to the CPU otherwise.
-- On X11 the frameless window is cut to the 26-point corners through the
+- On X11 the frameless window is cut to the 18-point corners through the
   Shape extension. On Wayland the compositor draws the panel; a Wayland
   panel uses `libgtk4-layer-shell` when it is installed.
 - Shut Down and Restart use `systemctl`, falling back to `loginctl`. Log Out
@@ -180,7 +180,7 @@ usage, and quit Cue.
 
 ## How the look is made
 
-The design tokens are: a 750 × 475 panel at 100%, a 26-point continuous
+The design tokens are: a 750 × 475 panel at 100%, an 18-point continuous
 corner, `26`-point row icons, `md` insets, and a `10`-point row corner. The
 palette is 100% by default on every display; set `"scale": 1.25` (or
 another factor) in the config to make it larger.
@@ -188,7 +188,7 @@ another factor) in the config to make it larger.
 The surface is a vertical gradient from the selected theme, with its ink,
 selection, borders and button colors from the same JSON. Cue Dark uses
 `#26262c` to `#141417`; Catppuccin, Monokai and custom themes supply their
-own. The window is clipped to the same 26-point corner as the rows and
+own. The window is clipped to the same 18-point corner as the rows and
 bars.
 There is no desktop capture, blur or screenshot permission in the drawing
 path. On X11 the frameless window itself is cut to that rounded rectangle
