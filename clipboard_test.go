@@ -185,3 +185,63 @@ func TestImageClipCap(t *testing.T) {
 		t.Fatalf("images kept = %d", images)
 	}
 }
+
+func (l *launcher) clipboardTestHooks(png []byte, text string, files []string) {
+	l.clipReadPNG = func() []byte { return png }
+	l.clipReadText = func() string { return text }
+	l.clipReadFiles = func() ([]string, error) { return files, nil }
+}
+
+func TestClipboardCapturePriorityAndDebounce(t *testing.T) {
+	t.Setenv("XDG_DATA_HOME", t.TempDir())
+	l, _, _ := testLauncher(t)
+	l.clips = nil
+	png := testPNG(t)
+	l.clipboardTestHooks(png, "browser html fallback", nil)
+	var pending []func()
+	l.after = func(_ time.Duration, fn func()) { pending = append(pending, fn) }
+	l.clipboardChanged()
+	l.clipboardChanged()
+	l.clipboardChanged()
+	if len(pending) != 1 {
+		t.Fatalf("debounce scheduled %d captures", len(pending))
+	}
+	pending[0]()
+	if len(l.clips) != 1 || l.clips[0].Kind != clipImage {
+		t.Fatalf("capture = %+v", l.clips)
+	}
+	got := loadClipHistory()
+	if len(got) != 1 || got[0].Kind != clipImage {
+		t.Fatalf("stored = %+v", got)
+	}
+}
+
+func TestClipboardCaptureText(t *testing.T) {
+	t.Setenv("XDG_DATA_HOME", t.TempDir())
+	l, _, _ := testLauncher(t)
+	l.clipboardTestHooks(nil, "plain text", nil)
+	l.after = func(_ time.Duration, fn func()) { fn() }
+	l.clipboardChanged()
+	if len(l.clips) != 1 || l.clips[0].Kind != clipText || l.clips[0].Text != "plain text" {
+		t.Fatalf("text capture = %+v", l.clips)
+	}
+}
+
+func TestClipboardImageCopyBack(t *testing.T) {
+	t.Setenv("XDG_DATA_HOME", t.TempDir())
+	l, _, _ := testLauncher(t)
+	data := testPNG(t)
+	item, ok := makeImageClip(data, nowForTest())
+	if !ok {
+		t.Fatal("image")
+	}
+	if err := saveClipImage(item, data); err != nil {
+		t.Fatal(err)
+	}
+	var wrote []byte
+	l.clipWriteImage = func(data []byte) error { wrote = append([]byte(nil), data...); return nil }
+	l.copyClip(item)
+	if len(wrote) != len(data) || string(wrote) != string(data) {
+		t.Fatalf("copied %d bytes, want %d", len(wrote), len(data))
+	}
+}

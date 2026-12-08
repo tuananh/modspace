@@ -428,20 +428,20 @@ func (l *launcher) clipboardChanged() {
 }
 
 func (l *launcher) captureClipboard() {
-	files, _ := mygo.Clipboard.ReadFiles()
+	files, _ := l.clipReadFiles()
 	var item clipItem
 	var ok bool
 	var imageData []byte
 	if len(files) == 0 {
 		// Prefer an image representation when the owner provides one.
 		// Firefox may also offer text/html, but Copy Image is an image.
-		imageData = readClipboardPNG()
+		imageData = l.clipReadPNG()
 		if len(imageData) > 0 {
 			item, ok = makeImageClip(imageData, l.now())
 		}
 	}
 	if !ok {
-		text := mygo.Clipboard.ReadText()
+		text := l.clipReadText()
 		if len(files) == 0 && strings.TrimSpace(text) == "" {
 			return
 		}
@@ -481,13 +481,13 @@ func (l *launcher) copyClip(item clipItem) {
 	l.lastClipboardAt = time.Now()
 	switch item.Kind {
 	case clipFiles:
-		_ = mygo.Clipboard.WriteFiles(item.Files...)
+		_ = l.clipWriteFiles(item.Files...)
 	case clipImage:
 		if data, err := readClipImage(item); err == nil {
-			_ = mygo.Clipboard.WriteImage(data)
+			_ = l.clipWriteImage(data)
 		}
 	default:
-		mygo.Clipboard.WriteText(item.Text)
+		l.clipWriteText(item.Text)
 	}
 	l.hide()
 }

@@ -117,6 +117,12 @@ type launcher struct {
 	clips            []clipItem
 	clipPending      bool
 	clipWatchOff     func()
+	clipReadText     func() string
+	clipReadFiles    func() ([]string, error)
+	clipReadPNG      func() []byte
+	clipWriteText    func(string)
+	clipWriteFiles   func(...string) error
+	clipWriteImage   func([]byte) error
 	lastClipboardKey string
 	lastClipboardAt  time.Time
 	viewReady        bool
@@ -189,6 +195,12 @@ func newLauncher(cfg *config, m paletteMetrics, lk *look, d mygo.Display) *launc
 		clipChosen:     ui.NewSignal(""),
 		clipRev:        ui.NewSignal(0),
 		clipEls:        map[string]ui.Element{},
+		clipReadText:   mygo.Clipboard.ReadText,
+		clipReadFiles:  mygo.Clipboard.ReadFiles,
+		clipReadPNG:    readClipboardPNG,
+		clipWriteText:  mygo.Clipboard.WriteText,
+		clipWriteFiles: mygo.Clipboard.WriteFiles,
+		clipWriteImage: mygo.Clipboard.WriteImage,
 		themeRev:       ui.NewSignal(0),
 		toastMsg:       ui.NewSignal[*toast](nil),
 		rowEls:         map[string]ui.Element{},
