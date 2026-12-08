@@ -59,6 +59,7 @@ var (
 	glyphLogin       = glyph(`<path d="M14 4h4a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-4"/><path d="M10 16l4-4-4-4"/><path d="M14 12H3"/>`)
 	glyphEnter       = glyph(`<path d="M9 10 4 15l5 5"/><path d="M20 4v7a4 4 0 0 1-4 4H4"/>`)
 	glyphArrowRight  = glyph(`<path d="M5 12h14"/><path d="m13 6 6 6-6 6"/>`)
+	glyphArrowLeft   = glyph(`<path d="M19 12H5"/><path d="m11 6-6 6 6 6"/>`)
 	glyphLogout      = glyph(`<path d="M14 4h4a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-4"/><path d="M10 8l-4 4 4 4"/><path d="M3 12h11"/>`)
 	glyphChevronUp   = glyph(`<path d="m6 14 6-6 6 6"/>`)
 	glyphChevronDown = glyph(`<path d="m6 10 6 6 6-6"/>`)

@@ -382,8 +382,22 @@ func (l *launcher) listScroll() {
 }
 
 func (l *launcher) headerBar() {
+	m := l.metrics
 	ui.Row().Style(l.look.header).Children(func() {
-		ui.Icon(glyphSearch).Style(l.look.search)
+		ui.Show(func() bool { return !l.emojiOpen.Get() }, func() {
+			ui.Icon(glyphSearch).Style(l.look.search)
+		})
+		ui.Show(func() bool { return l.emojiOpen.Get() }, func() {
+			back := ui.Row().Style(
+				s.Width(m.v(26)), s.Height(m.v(26)), s.Radius(m.v(13)),
+				s.Align(s.Center), s.Justify(s.Center), s.Cursor(s.CursorPointer),
+				s.Hover(s.Background(colors.controlFill)),
+			).Role(ui.RoleButton).Label("Back to application search").Focusable().
+				OnClick(l.closeEmoji)
+			back.Children(func() {
+				ui.Icon(glyphArrowLeft).Style(s.Width(m.v(16)), s.Height(m.v(16)), s.TextColor(colors.textSecondary))
+			})
+		})
 		l.input = ui.TextInput(l.query).
 			Placeholder(func() string {
 				if l.emojiOpen.Get() {

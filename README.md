@@ -165,6 +165,9 @@ open the picker. Search names and CLDR keywords, or use the category bar to
 narrow the grid. `Enter` or a click copies the selected emoji and closes the
 palette.
 
+Use the back arrow at the left of the search field, or `Esc`, to return to
+application search.
+
 Select an emoji and press `Ctrl+Shift+F`, or use **Actions → Pin Emoji**, to
 keep it in the Pinned section above the grid. Pins are saved in the
 `pinnedEmoji` config list. The default grid is eight columns and is paged
