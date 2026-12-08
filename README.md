@@ -46,6 +46,10 @@ well under a second.
   is available in Preferences.
 - **Emoji picker**: type `:` or run **Emoji Search** to browse a searchable
   grid by category; pins stay at the top and `Enter` copies the emoji.
+- **Clipboard history**: copy text, links, colors or files and run
+  **Clipboard History**; search it, filter by type, preview an entry and
+  copy it back with `Enter`. The history is stored privately with mode
+  `0600`.
 - **No backdrop capture**: the surface is a solid gradient from the selected
   theme, so the palette looks the same over any application and needs no
   compositor or screenshot permission.
@@ -157,6 +161,25 @@ press the chord you want.
 | `Ctrl+Q` | quit Cue |
 | `Ctrl+↵` | show the selected application's desktop entry in the file manager |
 | `Ctrl+C` | copy the selected name (or path) |
+
+## Clipboard history
+
+Copy text, a link, a color or a file while Cue is running, then run
+**Clipboard History** from the search field. The left column groups entries
+by day; the right shows a preview and its type, source, size and copy time.
+The **All Types** dropdown filters to text, links, colors or files, and the
+search field filters the history. `Enter` or **Copy to Clipboard** puts the
+selected entry back on the clipboard and closes the palette.
+
+Cue keeps at most 100 entries, moves repeated copies back to the top, ignores
+clips it writes itself for a moment, and truncates very large text. The
+history is stored at `~/.local/share/cue/clipboard.json` with mode `0600`;
+it is not logged. **Actions → Clear Clipboard History** removes it from disk.
+Image clips are not included yet.
+
+<p align="center">
+  <img src="docs/clipboard.png" width="60%" alt="Clipboard history with preview and type filter" />
+</p>
 
 ## Emoji
 

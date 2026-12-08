@@ -99,16 +99,25 @@ type launcher struct {
 	emojiHover    *ui.Signal[string]
 	emojiPinsRev  *ui.Signal[int]
 	emojiMemo     *ui.Memo[emojiResults]
+	clipOpen      *ui.Signal[bool]
+	clipFilter    *ui.Signal[string]
+	clipChosen    *ui.Signal[string]
+	clipRev       *ui.Signal[int]
 	themeRev      *ui.Signal[int]
 	toastMsg      *ui.Signal[*toast]
 
-	sections    *ui.Memo[[]launcherSection]
-	rows        *ui.Memo[[]listRow]
-	input       ui.Element
-	scroll      *ui.ScrollState
-	volumeInput ui.Element
-	emojiEls    map[string]ui.Element
-	viewReady   bool
+	sections         *ui.Memo[[]launcherSection]
+	rows             *ui.Memo[[]listRow]
+	input            ui.Element
+	scroll           *ui.ScrollState
+	volumeInput      ui.Element
+	emojiEls         map[string]ui.Element
+	clipEls          map[string]ui.Element
+	clips            []clipItem
+	clipWatchOff     func()
+	lastClipboardKey string
+	lastClipboardAt  time.Time
+	viewReady        bool
 
 	displayScale float64
 	rowEls       map[string]ui.Element
@@ -173,6 +182,11 @@ func newLauncher(cfg *config, m paletteMetrics, lk *look, d mygo.Display) *launc
 		emojiHover:     ui.NewSignal(""),
 		emojiPinsRev:   ui.NewSignal(0),
 		emojiEls:       map[string]ui.Element{},
+		clipOpen:       ui.NewSignal(false),
+		clipFilter:     ui.NewSignal(""),
+		clipChosen:     ui.NewSignal(""),
+		clipRev:        ui.NewSignal(0),
+		clipEls:        map[string]ui.Element{},
 		themeRev:       ui.NewSignal(0),
 		toastMsg:       ui.NewSignal[*toast](nil),
 		rowEls:         map[string]ui.Element{},
@@ -226,6 +240,13 @@ func (l *launcher) view() {
 			return
 		}
 		l.menu.Set(menuNone)
+		if l.clipOpen.Peek() {
+			l.landClipboard()
+			if l.scroll != nil {
+				l.scroll.ScrollTo(0, 0)
+			}
+			return
+		}
 		if l.emojiOpen.Peek() {
 			l.emojiHover.Set("")
 			l.landEmoji()
@@ -263,6 +284,24 @@ func (l *launcher) view() {
 		_ = l.cfg.save()
 		l.input.Focus()
 	}, func(a, b string) bool { return a == b })
+
+	ui.WatchFunc(l.clipFilter.Get, func(kind, prev string) {
+		if kind == prev || !l.clipOpen.Peek() {
+			return
+		}
+		l.clipChosen.Set("")
+		l.landClipboard()
+		if l.scroll != nil {
+			l.scroll.ScrollTo(0, 0)
+		}
+		l.input.Focus()
+	}, func(a, b string) bool { return a == b })
+
+	ui.WatchFunc(l.clipRev.Get, func(_, _ int) {
+		if l.clipOpen.Peek() {
+			l.landClipboard()
+		}
+	}, func(a, b int) bool { return a == b })
 	ui.WatchFunc(l.sections.Get, func(secs, _ []launcherSection) {
 		flat := flatten(secs)
 		if len(flat) == 0 {
@@ -339,6 +378,10 @@ func (l *launcher) panelBody() {
 func (l *launcher) paletteContent() {
 	m := l.metrics
 	ui.Dynamic(func() {
+		if l.clipOpen.Get() {
+			l.clipboardContent()
+			return
+		}
 		if l.emojiOpen.Get() {
 			ui.ScrollView().
 				Style(l.look.list, s.Padding(0, m.listPadX)).
@@ -406,22 +449,31 @@ func (l *launcher) listScroll() {
 func (l *launcher) headerBar() {
 	m := l.metrics
 	ui.Row().Style(l.look.header).Children(func() {
-		ui.Show(func() bool { return !l.emojiOpen.Get() }, func() {
+		ui.Show(func() bool { return !l.emojiOpen.Get() && !l.clipOpen.Get() }, func() {
 			ui.Icon(glyphSearch).Style(l.look.search)
 		})
-		ui.Show(func() bool { return l.emojiOpen.Get() }, func() {
+		ui.Show(func() bool { return l.emojiOpen.Get() || l.clipOpen.Get() }, func() {
 			back := ui.Row().Style(
 				s.Width(m.v(26)), s.Height(m.v(26)), s.Radius(m.v(13)),
 				s.Align(s.Center), s.Justify(s.Center), s.Cursor(s.CursorPointer),
 				s.Hover(s.Background(colors.controlFill)),
 			).Role(ui.RoleButton).Label("Back to application search").Focusable().
-				OnClick(l.closeEmoji)
+				OnClick(func() {
+					if l.clipOpen.Peek() {
+						l.closeClipboard()
+					} else {
+						l.closeEmoji()
+					}
+				})
 			back.Children(func() {
 				ui.Icon(glyphArrowLeft).Style(s.Width(m.v(16)), s.Height(m.v(16)), s.TextColor(colors.textSecondary))
 			})
 		})
 		l.input = ui.TextInput(l.query).
 			Placeholder(func() string {
+				if l.clipOpen.Get() {
+					return "Type to filter entries…"
+				}
 				if l.emojiOpen.Get() {
 					return "Search emoji…"
 				}
@@ -432,7 +484,7 @@ func (l *launcher) headerBar() {
 			Search().
 			Label("Search apps and commands").
 			Style(l.look.input)
-		ui.Show(func() bool { return !l.emojiOpen.Get() && strings.TrimSpace(l.query.Get()) != "" }, func() {
+		ui.Show(func() bool { return !l.emojiOpen.Get() && !l.clipOpen.Get() && strings.TrimSpace(l.query.Get()) != "" }, func() {
 			quick := ui.Row().Style(
 				s.Height(l.metrics.v(26)), s.Padding(0, l.metrics.v(10)), s.Radius(l.metrics.v(13)),
 				s.Direction(s.Horizontal), s.Align(s.Center), s.Gap(l.metrics.v(6)),
@@ -459,6 +511,10 @@ func (l *launcher) headerBar() {
 		ui.Show(func() bool { return l.emojiOpen.Get() }, func() {
 			l.emojiToneSelect()
 			l.emojiCategorySelect()
+			l.keyCap("esc")
+		})
+		ui.Show(func() bool { return l.clipOpen.Get() }, func() {
+			l.clipFilterSelect()
 			l.keyCap("esc")
 		})
 	})
@@ -507,6 +563,9 @@ func (l *launcher) keyCap(text string) {
 func (l *launcher) primaryLabel() string {
 	if l.emojiOpen.Get() {
 		return "Copy Emoji"
+	}
+	if l.clipOpen.Get() {
+		return "Copy to Clipboard"
 	}
 	e, ok := l.chosenEntry()
 	if !ok {
@@ -591,6 +650,10 @@ func (l *launcher) escape() {
 		l.menu.Set(menuNone)
 		return
 	}
+	if l.clipOpen.Peek() {
+		l.closeClipboard()
+		return
+	}
 	if l.emojiOpen.Peek() {
 		l.closeEmoji()
 		return
@@ -624,6 +687,10 @@ func (l *launcher) enter() {
 		l.copyChosenEmoji()
 		return
 	}
+	if l.clipOpen.Peek() {
+		l.copyChosenClip()
+		return
+	}
 	if l.about.Peek() {
 		l.about.Set(false)
 		return
@@ -648,6 +715,10 @@ func (l *launcher) move(by int) {
 	}
 	if l.emojiOpen.Peek() {
 		l.moveEmoji(0, by)
+		return
+	}
+	if l.clipOpen.Peek() {
+		l.moveClipboard(by)
 		return
 	}
 	flat := flatten(l.sections.Peek())
@@ -789,6 +860,12 @@ func (l *launcher) toggleActions() {
 		l.menu.Set(menuActions)
 		return
 	}
+	if l.clipOpen.Peek() {
+		l.menuItems = l.clipboardActionMenu()
+		l.menuIndex.Set(0)
+		l.menu.Set(menuActions)
+		return
+	}
 	if _, ok := l.chosenEntry(); !ok {
 		return
 	}
@@ -911,6 +988,10 @@ func (l *launcher) copyChosen() {
 	}
 	if l.emojiOpen.Peek() {
 		l.copyChosenEmoji()
+		return
+	}
+	if l.clipOpen.Peek() {
+		l.copyChosenClip()
 		return
 	}
 	if e, ok := l.chosenEntry(); ok {
@@ -1240,6 +1321,7 @@ func (l *launcher) show() {
 	l.emojiOpen.Set(false)
 	l.emojiHover.Set("")
 	l.emojiCategory.Set("all")
+	l.clipOpen.Set(false)
 	l.query.Set("")
 	l.menu.Set(menuNone)
 	l.about.Set(false)
@@ -1273,6 +1355,7 @@ func (l *launcher) hide() {
 	l.volumeOpen.Set(false)
 	l.emojiOpen.Set(false)
 	l.emojiHover.Set("")
+	l.clipOpen.Set(false)
 	l.saveWindowPosition()
 	if l.panel != nil {
 		l.panel.Hide()
@@ -1444,6 +1527,7 @@ func (l *launcher) setUpTray() {
 
 // ready creates the palette window and starts the services around it.
 func (l *launcher) ready() {
+	l.loadClips()
 	primed, cacheFresh, missingIcons := l.primeAppCache()
 	l.panel = mygo.NewWindow(mygo.WindowOptions{
 		Title:         appName,
@@ -1495,6 +1579,7 @@ func (l *launcher) ready() {
 	}
 	l.registerShortcut()
 	l.setUpTray()
+	l.clipWatchOff = mygo.Clipboard.OnChanged(l.captureClipboard)
 	if !primed || !cacheFresh || missingIcons {
 		l.reloadApps(false)
 	}

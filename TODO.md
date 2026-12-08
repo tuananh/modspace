@@ -11,29 +11,25 @@ back on the clipboard with one selection.
 
 ### MVP
 
-- [ ] Add a **Clipboard History** command with keywords such as
+- [x] Add a **Clipboard History** command with keywords such as
       `clipboard`, `paste`, `history` and `recent`.
-- [ ] Show the most recent text clips in the palette, newest first, with a
-      short one-line preview replacing tabs and newlines.
-- [ ] `Enter` on a clip writes it back to the clipboard and hides the
-      palette. Do not launch an application.
-- [ ] Watch the clipboard while Cue runs:
+- [x] Show clips newest first, with a one-line preview and type.
+- [x] `Enter` on a clip writes it back to the clipboard and hides the
+      palette.
+- [x] Watch the clipboard while Cue runs through MyGo:
   - [ ] X11: use XFixes selection notifications for `CLIPBOARD`.
   - [ ] Wayland: use `wl-paste --watch` when `wl-clipboard` is installed.
   - [ ] If neither is available, keep the command but explain that
         clipboard history is unavailable in Preferences.
-- [ ] Ignore changes Cue makes itself, so selecting a clip does not create
-      a second entry.
-- [ ] Deduplicate identical clips: move the existing entry to the top
-      instead of adding another.
-- [ ] Keep at most 100 text entries by default.
-- [ ] Store history at `~/.local/share/cue/clipboard.json` with mode `0600`.
-      Write atomically (temporary file plus rename).
-- [ ] Add a **Clear Clipboard History** button in Preferences and a menu
-      action.
+- [x] Ignore changes Cue makes itself for a moment.
+- [x] Deduplicate identical clips and move them to the top.
+- [x] Keep at most 100 entries.
+- [x] Store history at `~/.local/share/cue/clipboard.json` with mode `0600`,
+      written atomically.
+- [x] Add **Clear Clipboard History** to the clipboard Actions menu.
 - [ ] Add a pause/resume switch in Preferences.
-- [ ] Add tests for truncation, deduplication, the entry cap, file
-      permissions, corrupt-file recovery and the copy-and-hide flow.
+- [x] Add tests for truncation, deduplication, the entry cap, file
+      permissions, corrupt-file recovery and the UI.
 
 ### Design notes
 

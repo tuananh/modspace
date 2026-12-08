@@ -135,6 +135,16 @@ func (l *launcher) commandEntries() []entry {
 	home, _ := os.UserHomeDir()
 	return []entry{
 		{
+			id: "cmd:clipboard", kind: kindCommand, name: "Clipboard History", subtitle: "Command",
+			glyph: glyphClipboard, tint: tintIndigo,
+			keywords: []string{"clipboard", "paste", "history", "recent", "copy"},
+			keepOpen: true,
+			run: func() error {
+				l.openClipboard()
+				return nil
+			},
+		},
+		{
 			id: "cmd:emoji", kind: kindCommand, name: "Emoji Search", subtitle: "Command",
 			glyph: glyphSmile, tint: tintOrange,
 			keywords: []string{"emoji", "emoticon", "smiley", "reaction", "icon", "picker"},
