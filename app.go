@@ -261,6 +261,7 @@ func (l *launcher) view() {
 		l.emojiHover.Set("")
 		l.cfg.EmojiTone = normalizeEmojiTone(tone)
 		_ = l.cfg.save()
+		l.input.Focus()
 	}, func(a, b string) bool { return a == b })
 	ui.WatchFunc(l.sections.Get, func(secs, _ []launcherSection) {
 		flat := flatten(secs)
@@ -427,6 +428,7 @@ func (l *launcher) headerBar() {
 				return "Search for apps and commands…"
 			}).
 			OnSubmit(l.enter).
+			OnTextKey(l.emojiTextKey).
 			Search().
 			Label("Search apps and commands").
 			Style(l.look.input)
@@ -547,6 +549,23 @@ func (l *launcher) overlays() {
 	l.menuOverlay()
 	ui.Show(func() bool { return l.about.Get() }, l.aboutOverlay)
 	ui.Show(func() bool { return l.toastMsg.Get() != nil }, l.toastOverlay)
+}
+
+// emojiTextKey borrows Left and Right for the emoji grid while the picker
+// is open. Modified arrows keep their text-editing meaning.
+func (l *launcher) emojiTextKey(k ui.TextKey) bool {
+	if !l.emojiOpen.Peek() || k.Mods != 0 {
+		return false
+	}
+	switch k.Key {
+	case ui.KeyLeft:
+		l.moveEmoji(-1, 0)
+		return true
+	case ui.KeyRight:
+		l.moveEmoji(1, 0)
+		return true
+	}
+	return false
 }
 
 // escape is one key that steps back: close a menu or card, clear the

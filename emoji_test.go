@@ -3,6 +3,8 @@ package main
 import (
 	"strings"
 	"testing"
+
+	"github.com/egoist/mygo/ui"
 )
 
 func TestEmojiData(t *testing.T) {
@@ -134,5 +136,22 @@ func TestEmojiToneDropdown(t *testing.T) {
 	tt.Frame()
 	if got := l.emojiTone.Peek(); got != "dark" {
 		t.Fatalf("tone = %q, want dark", got)
+	}
+}
+
+func TestEmojiArrowNavigation(t *testing.T) {
+	l, _, tt := testLauncher(t)
+	l.openEmoji()
+	tt.Frame()
+	l.input.Focus()
+	first := l.emojiChosen.Peek()
+	tt.Key(0, ui.KeyRight)
+	second := l.emojiChosen.Peek()
+	if second == first {
+		t.Fatalf("Right did not move: %q", second)
+	}
+	tt.Key(0, ui.KeyLeft)
+	if got := l.emojiChosen.Peek(); got != first {
+		t.Fatalf("Left returned to %q, want %q", got, first)
 	}
 }
