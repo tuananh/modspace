@@ -79,7 +79,7 @@ func TestEmojiView(t *testing.T) {
 	l, _, tt := testLauncher(t)
 	l.openEmoji()
 	tt.Frame()
-	if !tt.HasText("All") {
+	if !tt.HasText("All categories") {
 		t.Fatalf("emoji view: %v", tt.Texts())
 	}
 	l.emojiHover.Set("😀")

@@ -25,7 +25,7 @@ var emojiCategories = []struct {
 	id    string
 	label string
 }{
-	{"all", "All"},
+	{"all", "All categories"},
 	{"pinned", "Pinned"},
 	{"smileys", "Smileys"},
 	{"people", "People"},
