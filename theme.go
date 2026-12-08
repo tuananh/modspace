@@ -177,8 +177,6 @@ func newLook(m paletteMetrics) *look {
 		s.Width(m.panelW), s.Height(m.panelH),
 		s.Radius(m.radius),
 		ui.GradientFill(ui.LinearGradient{Angle: 180, From: colors.panelTop, To: colors.panelBottom}),
-		s.BorderWidth(m.v(1)),
-		s.BorderColor(colors.panelBorder),
 		s.Overflow(s.Clip),
 	)
 	l.header = s.Of(

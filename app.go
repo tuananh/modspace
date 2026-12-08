@@ -245,6 +245,7 @@ func (l *launcher) view() {
 // panelBody is the palette's surface: one deep charcoal gradient, the
 // floating header and footer, and the list between them.
 func (l *launcher) panelBody() {
+	m := l.metrics
 	ui.Box().Style(l.look.panel).Children(func() {
 		ui.Dynamic(func() {
 			if l.settingsOpen.Get() {
@@ -256,6 +257,13 @@ func (l *launcher) panelBody() {
 		ui.Show(func() bool { return l.volumeOpen.Get() }, l.volumeOverlay)
 		ui.Show(func() bool { return l.pending.Get() != nil }, l.confirmOverlay)
 		ui.Show(func() bool { return l.toastMsg.Get() != nil }, l.toastOverlay)
+		// Keep the 1px stroke inside the window: the X11 shape mask is
+		// one-bit, so a stroke on the mask edge loses its antialiasing.
+		ui.Box().Style(
+			s.Position(s.Absolute), s.Top(m.v(1)), s.Left(m.v(1)), s.Right(m.v(1)), s.Bottom(m.v(1)),
+			s.Radius(m.radius-m.v(1)),
+			s.BorderWidth(m.v(1)), s.BorderColor(colors.panelBorder),
+		).IgnoreInput(true)
 	})
 }
 
