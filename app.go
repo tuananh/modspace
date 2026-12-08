@@ -1307,18 +1307,14 @@ func (l *launcher) ready() {
 			l.takeFocusBack()
 		}
 	})
+	if !mygo.App.WasOpenedAtLogin() {
+		// The first frame is drawn while the window is hidden; show it as
+		// soon as that frame exists instead of waiting on a timer.
+		l.panel.OnReadyToShow(l.show)
+	}
 	l.registerShortcut()
 	l.setUpTray()
 	l.reloadApps(false)
-	if !mygo.App.WasOpenedAtLogin() {
-		// Show once the view has run, the window is realized, and the
-		// first icons have had their turn on the main thread.
-		l.after(350*time.Millisecond, func() {
-			if l.panel != nil {
-				l.panel.Update(l.show)
-			}
-		})
-	}
 }
 
 // openTerminal starts the user's terminal emulator.
