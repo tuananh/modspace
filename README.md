@@ -35,9 +35,9 @@ well under a second.
 - **Keyboard first**: arrow keys, `↵`, `Esc`, `Ctrl+K`, `Ctrl+P`,
   `Ctrl+Shift+F`, `Ctrl+R` and `Ctrl+Q`. Cue dismisses when you click
   another window or press `Esc`; a focus change alone does not close it.
-- **JSON themes**: Cue Dark, Catppuccin Mocha, Catppuccin Latte and Monokai
-  are built in, and custom themes load from `~/.config/cue/themes/`.
-  Switch them in Preferences.
+- **JSON themes**: Cue Dark, Cue Light, Catppuccin Mocha, Catppuccin Latte
+  and Monokai are built in, and custom themes load from
+  `~/.config/cue/themes/`. Switch them in Preferences.
 - **No backdrop capture**: the surface is a solid gradient from the selected
   theme, so the palette looks the same over any application and needs no
   compositor or screenshot permission.
@@ -203,11 +203,12 @@ a second window.
 
 ## Themes
 
-Cue ships with four JSON themes:
+Cue ships with five JSON themes:
 
 | Theme | Id |
 | --- | --- |
 | Cue Dark | `cue` |
+| Cue Light | `cue-light` |
 | Catppuccin Mocha | `catppuccin-mocha` |
 | Catppuccin Latte | `catppuccin-latte` |
 | Monokai | `monokai` |
@@ -215,6 +216,10 @@ Cue ships with four JSON themes:
 Choose one in **Preferences → Theme**. Cue restarts once so every style is
 built from the new palette. The selection is saved as `"theme"` in the
 config.
+
+<p align="center">
+  <img src="docs/cue-light.png" width="49%" alt="The Cue Light theme" />
+</p>
 
 Custom themes are JSON files in `~/.config/cue/themes/`. Each theme needs an
 `id` and a `name`; the other fields are optional, and any field left out

@@ -177,12 +177,19 @@ func loadThemes() []theme {
 			out = append(out, th)
 		}
 	}
-	sort.SliceStable(out, func(i, j int) bool {
-		if out[i].ID == "cue" {
-			return true
+	rank := func(id string) int {
+		switch id {
+		case "cue":
+			return 0
+		case "cue-light":
+			return 1
+		default:
+			return 2
 		}
-		if out[j].ID == "cue" {
-			return false
+	}
+	sort.SliceStable(out, func(i, j int) bool {
+		if rank(out[i].ID) != rank(out[j].ID) {
+			return rank(out[i].ID) < rank(out[j].ID)
 		}
 		return out[i].Name < out[j].Name
 	})

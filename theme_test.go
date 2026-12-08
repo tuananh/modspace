@@ -8,12 +8,12 @@ import (
 )
 
 func TestThemeCatalog(t *testing.T) {
-	for _, id := range []string{"cue", "catppuccin-mocha", "catppuccin-latte", "monokai"} {
+	for _, id := range []string{"cue", "cue-light", "catppuccin-mocha", "catppuccin-latte", "monokai"} {
 		if _, ok := themeByID(id); !ok {
 			t.Errorf("theme %q is missing", id)
 		}
 	}
-	if len(themeCatalog) < 4 {
+	if len(themeCatalog) < 5 {
 		t.Fatalf("theme catalogue has %d themes", len(themeCatalog))
 	}
 }
