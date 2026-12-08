@@ -34,7 +34,7 @@ func (m metrics) v(x float32) float32 {
 }
 
 var (
-	// The base design is a 750×475 palette on an 18-point continuous corner.
+	// The base design is a 750×475 palette on a 12-point continuous corner.
 	panelWidth  float32 = 750
 	panelHeight float32 = 475
 )
@@ -95,7 +95,7 @@ func newPaletteMetrics(m metrics) paletteMetrics {
 		scale:           m.scale,
 		panelW:          m.v(panelWidth),
 		panelH:          m.v(panelHeight),
-		radius:          m.v(18),
+		radius:          m.v(12),
 		headerHeight:    m.v(42),
 		headerTop:       m.v(7),
 		headerPadX:      m.v(16),
