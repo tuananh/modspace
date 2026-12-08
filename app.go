@@ -1109,6 +1109,7 @@ func (l *launcher) reloadApps(announce bool) {
 	l.loading.Set(true)
 	panel := l.panel
 	go func() {
+		started := time.Now()
 		apps, err := mygo.Shell.InstalledApps()
 		if err != nil {
 			logf("listing applications: %v", err)
@@ -1116,6 +1117,7 @@ func (l *launcher) reloadApps(announce bool) {
 		entries := appEntries(apps)
 		entries = append(entries, l.commands...)
 		entries = l.loadIcons(entries)
+		logf("applications: %d apps in %s", len(apps), time.Since(started).Round(time.Millisecond))
 		apply := func() {
 			l.loadingNow = false
 			l.loading.Set(false)

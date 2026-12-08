@@ -2,6 +2,7 @@ package main
 
 import (
 	"fmt"
+	"strings"
 	"time"
 
 	"github.com/egoist/mygo"
@@ -57,6 +58,11 @@ func (l *launcher) settingsView() {
 	login := ui.NewSignal(l.openAtLogin())
 	status := ui.NewSignal("")
 	shortcut := ui.NewSignal(parseShortcut(l.cfg.Shortcut))
+	ui.Watch(l.loading.Get, func(loading, _ bool) {
+		if !loading && strings.HasPrefix(status.Peek(), "Rescanning") {
+			status.Set("")
+		}
+	})
 
 	ui.Watch(login.Get, func(on, prev bool) {
 		if on == prev {
@@ -134,8 +140,8 @@ func (l *launcher) settingsView() {
 						}).Style(s.FontSize(m.v(12)), s.TextColor(colors.textTertiary))
 					})
 					settingsButton(m, "Reload", func() {
-						l.reloadApps(false)
 						status.Set("Rescanning applications…")
+						l.reloadApps(false)
 					})
 				})
 			})
