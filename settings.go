@@ -131,6 +131,9 @@ func (l *launcher) settingsView() {
 				settingsRow(m, "Theme", "JSON themes; applied instantly.", func() {
 					l.themeSelect(m)
 				})
+				settingsRow(m, "Glass", "Liquid Glass over the surface and floating UI.", func() {
+					l.glassSelect(m)
+				})
 			})
 
 			settingsCard(m, "Applications", func() {
@@ -270,6 +273,78 @@ func (l *launcher) themeSelect(m paletteMetrics) {
 	})
 }
 
+// glassSelect is the compact Liquid Glass level dropdown.
+func (l *launcher) glassSelect(m paletteMetrics) {
+	choice := ui.NewSignal(glassLevelID(parseGlassLevel(l.cfg.Glass)))
+	sel := ui.SelectBase(choice)
+	sel.Trigger.Label("Glass").Style(
+		s.Width(m.v(196)), s.Height(m.v(30)),
+		s.Padding(0, m.v(10)), s.Radius(m.v(7)),
+		s.Direction(s.Horizontal), s.Align(s.Center), s.Gap(m.v(6)),
+		s.Background(colors.controlFill),
+		s.Hover(s.Background(colors.controlHover)),
+		s.BorderWidth(m.v(1)), s.BorderColor(colors.borderSoft),
+		s.Cursor(s.CursorPointer),
+	).Children(func() {
+		ui.Text(func() string { return glassLevelLabel(parseGlassLevel(choice.Get())) }).
+			Style(s.Grow(1), s.SingleLine(true), s.FontSize(m.v(12.5)), s.TextColor(colors.textPrimary))
+		ui.Icon(glyphChevronDown).Style(s.Width(m.v(14)), s.Height(m.v(14)), s.TextColor(colors.textTertiary))
+	})
+	sel.Popup(func(panel ui.Element) {
+		panel.Style(
+			s.Background(colors.menu), s.Padding(m.v(6)), s.Radius(m.v(12)),
+			s.BorderWidth(m.v(1)), s.BorderColor(colors.menuBorder),
+			s.Shadow(s.BoxShadow{Y: m.v(8), Blur: m.v(24), Color: colors.shadow}),
+		)
+		for _, level := range glassLevels {
+			item := sel.Item(level.id).Label(level.label).Style(
+				s.Height(m.v(30)), s.Width(s.Fill), s.Padding(0, m.v(8)), s.Radius(m.v(7)),
+				s.Direction(s.Horizontal), s.Align(s.Center), s.Gap(m.v(8)),
+				s.Hover(s.Background(colors.controlFill)),
+			)
+			item.Children(func() {
+				ui.Text(level.label).Style(s.Grow(1), s.SingleLine(true), s.FontSize(m.v(12.5)), s.TextColor(colors.textPrimary))
+				if parseGlassLevel(level.id) == parseGlassLevel(choice.Peek()) {
+					ui.Icon(glyphCheck).Style(s.Width(m.v(14)), s.Height(m.v(14)), s.TextColor(colors.success))
+				}
+			})
+		}
+	})
+	ui.Watch(choice.Get, func(id, prev string) {
+		if id != prev {
+			l.applyGlassLevel(id)
+		}
+	})
+}
+
+// applyGlassLevel saves the level and rebuilds the glass materials.
+func (l *launcher) applyGlassLevel(id string) {
+	level := parseGlassLevel(id)
+	if glassLevelID(parseGlassLevel(l.cfg.Glass)) == glassLevelID(level) {
+		return
+	}
+	l.cfg.Glass = glassLevelID(level)
+	_ = l.cfg.save()
+	l.rebuildAppearance()
+}
+
+// rebuildAppearance rebuilds every style in place for a theme or glass change.
+func (l *launcher) rebuildAppearance() {
+	l.look = newLook(l.metrics)
+	l.themeRev.Update(func(n int) int { return n + 1 })
+	l.after(40*time.Millisecond, func() {
+		if l.panel == nil || !l.panel.IsVisible() {
+			return
+		}
+		l.panel.Update(func() {
+			l.panel.Focus()
+			if !l.settingsOpen.Peek() && l.input.Valid() {
+				l.input.Focus()
+			}
+		})
+	})
+}
+
 // applyTheme saves a theme and rebuilds the palette in place.
 func (l *launcher) applyTheme(id string) {
 	if id == "" || id == activeTheme.ID {
@@ -283,22 +358,10 @@ func (l *launcher) applyTheme(id string) {
 	_ = l.cfg.save()
 	activeTheme = th
 	colors = th.colors
-	l.look = newLook(l.metrics)
 	if l.setSystemTheme != nil {
 		l.setSystemTheme(th.Dark)
 	}
-	l.themeRev.Update(func(n int) int { return n + 1 })
-	l.after(40*time.Millisecond, func() {
-		if l.panel == nil || !l.panel.IsVisible() {
-			return
-		}
-		l.panel.Update(func() {
-			l.panel.Focus()
-			if !l.settingsOpen.Peek() && l.input.Valid() {
-				l.input.Focus()
-			}
-		})
-	})
+	l.rebuildAppearance()
 }
 
 func parseShortcut(accel string) ui.KeyShortcut {

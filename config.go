@@ -29,6 +29,8 @@ type config struct {
 	Scale float64 `json:"scale,omitempty"`
 	// Theme is the id of the selected JSON theme; empty means "cue".
 	Theme string `json:"theme,omitempty"`
+	// Glass is the Liquid Glass level: off, subtle, regular or strong.
+	Glass string `json:"glass,omitempty"`
 	// Window position, saved when the palette is dismissed.
 	WindowX   int  `json:"windowX,omitempty"`
 	WindowY   int  `json:"windowY,omitempty"`

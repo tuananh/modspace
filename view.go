@@ -23,7 +23,9 @@ func (l *launcher) menuOverlay() {
 		} else {
 			place = s.Of(place, s.Left(m.footerInset))
 		}
-		ui.Column().Style(l.look.menuPanel, place).Children(func() {
+		panel := ui.Column().Style(l.look.menuPanel, place)
+		panel = l.glassify(panel, false)
+		panel.Children(func() {
 			for i, item := range l.menuItems {
 				l.menuRow(i, item)
 			}
@@ -63,7 +65,7 @@ func (l *launcher) aboutOverlay() {
 	fill := s.Of(s.Position(s.Absolute), s.Top(0), s.Left(0), s.Right(0), s.Bottom(0))
 	ui.Box().Style(fill, s.Align(s.Center), s.Justify(s.Center)).Children(func() {
 		ui.Box().Style(fill, s.Background(colors.overlay)).OnClick(func() { l.about.Set(false) })
-		ui.Column().Style(
+		card := ui.Column().Style(
 			s.Width(m.v(410)),
 			s.Padding(m.v(24)), s.Gap(m.v(12)),
 			s.Radius(m.v(20)),
@@ -71,7 +73,9 @@ func (l *launcher) aboutOverlay() {
 			s.Background(colors.card),
 			s.BorderWidth(m.v(1)), s.BorderColor(colors.cardBorder),
 			s.Shadow(s.BoxShadow{Y: m.v(16), Blur: m.v(48), Color: colors.shadow}),
-		).Children(func() {
+		)
+		card = l.glassify(card, false)
+		card.Children(func() {
 			l.iconTile(glyphSearch, tintBlue, m.v(56)).Style(s.AlignSelf(s.Center))
 			ui.Text(appName).Style(s.FontSize(m.v(22)), s.FontWeight(s.Bold), s.TextColor(colors.textPrimary), s.AlignSelf(s.Center))
 			ui.Text("Version "+appVersion).Style(s.FontSize(m.v(11.5)), s.TextColor(colors.textTertiary), s.AlignSelf(s.Center))
@@ -100,7 +104,7 @@ func (l *launcher) volumeOverlay() {
 	fill := s.Of(s.Position(s.Absolute), s.Top(0), s.Left(0), s.Right(0), s.Bottom(0))
 	ui.Box().Style(fill, s.Align(s.Center), s.Justify(s.Center)).Children(func() {
 		ui.Box().Style(fill, s.Background(colors.overlay)).OnClick(l.closeVolumePrompt)
-		ui.Column().Style(
+		card := ui.Column().Style(
 			s.Width(m.v(360)),
 			s.Padding(m.v(22)), s.Gap(m.v(11)),
 			s.Radius(m.v(20)),
@@ -108,7 +112,9 @@ func (l *launcher) volumeOverlay() {
 			s.Background(colors.card),
 			s.BorderWidth(m.v(1)), s.BorderColor(colors.cardBorder),
 			s.Shadow(s.BoxShadow{Y: m.v(16), Blur: m.v(48), Color: colors.shadow}),
-		).Children(func() {
+		)
+		card = l.glassify(card, false)
+		card.Children(func() {
 			l.iconTile(glyphVolume, tintSky, m.v(46)).Style(s.AlignSelf(s.Center))
 			ui.Text("Set Volume").Style(
 				s.FontSize(m.v(18)), s.FontWeight(s.Semibold),
@@ -149,7 +155,7 @@ func (l *launcher) confirmOverlay() {
 	fill := s.Of(s.Position(s.Absolute), s.Top(0), s.Left(0), s.Right(0), s.Bottom(0))
 	ui.Box().Style(fill, s.Align(s.Center), s.Justify(s.Center)).Children(func() {
 		ui.Box().Style(fill, s.Background(colors.overlay)).OnClick(l.cancelPending)
-		ui.Column().Style(
+		card := ui.Column().Style(
 			s.Width(m.v(392)),
 			s.Padding(m.v(22)), s.Gap(m.v(11)),
 			s.Radius(m.v(20)),
@@ -157,7 +163,9 @@ func (l *launcher) confirmOverlay() {
 			s.Background(colors.card),
 			s.BorderWidth(m.v(1)), s.BorderColor(colors.cardBorder),
 			s.Shadow(s.BoxShadow{Y: m.v(16), Blur: m.v(48), Color: colors.shadow}),
-		).Children(func() {
+		)
+		card = l.glassify(card, false)
+		card.Children(func() {
 			l.iconTile(req.glyph, req.tint, m.v(46)).Style(s.AlignSelf(s.Center))
 			ui.Text(req.title).Style(
 				s.FontSize(m.v(18)), s.FontWeight(s.Semibold),
@@ -211,13 +219,15 @@ func (l *launcher) toastOverlay() {
 			s.Height(m.v(34)),
 			s.Align(s.Center), s.Justify(s.Center),
 		).Children(func() {
-			ui.Row().Style(
+			pill := ui.Row().Style(
 				s.Height(m.v(34)), s.Padding(0, m.v(14)), s.Radius(m.v(17)),
 				s.Direction(s.Horizontal), s.Align(s.Center), s.Gap(m.v(8)),
 				s.Background(colors.menu),
 				s.BorderWidth(m.v(1)), s.BorderColor(colors.menuBorder),
 				s.Shadow(s.BoxShadow{Y: m.v(6), Blur: m.v(18), Color: colors.shadow}),
-			).Children(func() {
+			)
+			pill = l.glassify(pill, false)
+			pill.Children(func() {
 				switch t.tone {
 				case toastSuccess:
 					ui.Icon(glyphCheck).Style(s.Width(m.v(14)), s.Height(m.v(14)), s.TextColor(colors.success))

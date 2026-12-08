@@ -27,6 +27,7 @@ func TestConfigRoundTrip(t *testing.T) {
 		t.Error("app:a came back")
 	}
 	c.Theme = "monokai"
+	c.Glass = "strong"
 	c.WindowX, c.WindowY, c.WindowSet = 120, 80, true
 	if err := c.save(); err != nil {
 		t.Fatal(err)
@@ -37,6 +38,9 @@ func TestConfigRoundTrip(t *testing.T) {
 	}
 	if got.Theme != "monokai" {
 		t.Fatalf("theme: %q", got.Theme)
+	}
+	if got.Glass != "strong" {
+		t.Fatalf("glass: %q", got.Glass)
 	}
 }
 

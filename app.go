@@ -15,7 +15,6 @@ import (
 	"time"
 
 	"github.com/egoist/mygo"
-	"github.com/egoist/mygo/plugins/glass"
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 )
@@ -247,6 +246,12 @@ func (l *launcher) view() {
 func (l *launcher) panelBody() {
 	m := l.metrics
 	ui.Box().Style(l.look.panel).Children(func() {
+		if material, ok := l.panelGlassMaterial(); ok {
+			ui.Box().Style(
+				s.Position(s.Absolute), s.Top(0), s.Left(0), s.Right(0), s.Bottom(0),
+				s.Radius(m.radius),
+			).Material(material).IgnoreInput(true)
+		}
 		ui.Dynamic(func() {
 			if l.settingsOpen.Get() {
 				l.settingsView()
@@ -322,13 +327,15 @@ func (l *launcher) headerBar() {
 			Label("Search apps and commands").
 			Style(l.look.input)
 		ui.Show(func() bool { return strings.TrimSpace(l.query.Get()) != "" }, func() {
-			ui.Row().Style(
+			quick := ui.Row().Style(
 				s.Height(l.metrics.v(26)), s.Padding(0, l.metrics.v(10)), s.Radius(l.metrics.v(13)),
 				s.Direction(s.Horizontal), s.Align(s.Center), s.Gap(l.metrics.v(6)),
 				s.Background(colors.controlFill),
 				s.Hover(s.Background(colors.controlHover)),
 				s.Cursor(s.CursorPointer), s.NoShrink(true),
-			).OnClick(func() {
+			)
+			quick = l.glassify(quick, true)
+			quick.OnClick(func() {
 				q := strings.TrimSpace(l.query.Peek())
 				if q == "" {
 					return
@@ -350,11 +357,13 @@ func (l *launcher) footerBar() {
 	m := l.metrics
 	ui.Row().Style(l.look.footer).Children(func() {
 		// The menu circle.
-		ui.Row().Style(
+		circle := ui.Row().Style(
 			s.Width(m.barButton), s.Height(m.barButton), s.Radius(m.barRadius),
+			s.Background(colors.controlFill),
 			s.Align(s.Center), s.Justify(s.Center), s.Cursor(s.CursorPointer),
-		).Material(glass.Glass{Tint: colors.glass, Interactive: true}).
-			Role(ui.RoleButton).Label("Cue menu").Focusable().
+		)
+		circle = l.glassify(circle, true)
+		circle.Role(ui.RoleButton).Label("Cue menu").Focusable().
 			OnClick(l.openOptions).
 			Children(func() {
 				ui.Icon(glyphMenu).Style(s.Width(m.v(16)), s.Height(m.v(16)), s.TextColor(colors.textPrimary))
@@ -363,7 +372,9 @@ func (l *launcher) footerBar() {
 		ui.Spacer()
 
 		// The action capsule: the primary action and the Actions toggle.
-		ui.Row().Style(l.look.actionGroup).Material(glass.Glass{Tint: colors.glass}).Children(func() {
+		capsule := ui.Row().Style(l.look.actionGroup)
+		capsule = l.glassify(capsule, true)
+		capsule.Children(func() {
 			ui.Row().Style(l.look.barButton, s.Hover(l.look.barHover)).OnClick(l.enter).Children(func() {
 				ui.Text(func() string { return l.primaryLabel() }).Style(l.look.barText)
 				l.keyCap("↵")

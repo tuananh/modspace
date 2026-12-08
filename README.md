@@ -11,7 +11,8 @@ Cue is a fast Linux application launcher: one borderless palette,
 summoned from anywhere, that finds installed applications and the system
 commands Cue knows. Its look: a 750 × 475 palette at 100%, 18-point
 corners, a gradient and ink from its JSON theme, a floating header and
-footer, and glass controls on a solid surface.
+footer, and configurable Liquid Glass over the main surface and its
+controls.
 
 It is written from scratch in Go. There is no Electron, no JavaScript and
 no webview: MyGo draws the whole interface on the GPU, and Cue starts in
@@ -38,6 +39,9 @@ well under a second.
 - **JSON themes**: Cue Dark, Cue Light, Catppuccin Mocha, Catppuccin Latte
   and Monokai are built in, and custom themes load from
   `~/.config/cue/themes/`. Switch them in Preferences.
+- **Liquid Glass**: the main surface, footer controls, menus, cards and the
+  Quick Web chip use MyGo's glass material. Choose Off, Subtle, Regular or
+  Strong in Preferences.
 - **No backdrop capture**: the surface is a solid gradient from the selected
   theme, so the palette looks the same over any application and needs no
   compositor or screenshot permission.
@@ -163,6 +167,7 @@ while Cue is not running.
   },
   "scale": 1,
   "theme": "monokai",
+  "glass": "regular",
   "seeded": true
 }
 ```
@@ -171,6 +176,7 @@ while Cue is not running.
 - `favorites` are entry IDs: `app:<desktop file>` or `cmd:<command>`.
 - `scale` enlarges the palette (`1`, or absent, is 100%; `1.25` is 125%).
 - `theme` is the id of the selected theme (`cue` by default).
+- `glass` is `off`, `subtle`, `regular` or `strong`.
 - `seeded` records that the first run suggested favorites, so removing
   them all does not bring them back.
 - `windowX`, `windowY` and `windowSet` store the palette's last position.
@@ -248,6 +254,23 @@ The full schema is visible in the files under [`themes/`](themes/). New
 custom files appear after Cue restarts. A dark theme sets the app's system
 appearance preference to dark; a light theme such as Catppuccin Latte sets
 it to light.
+
+## Glass
+
+Cue uses MyGo's Liquid Glass on the main palette surface, the footer menu
+button and action capsule, the Quick Web chip, menus and cards. The
+**Glass** dropdown in Preferences sets it to **Off**, **Subtle**,
+**Regular** or **Strong** and applies the change instantly.
+
+Because Cue does not capture the desktop, the main surface is glass over the
+theme's own gradient rather than a blur of the windows behind it. It still
+gets the glass rim, refraction and tint; the theme's `glass` color controls
+its tint, and the four levels change its clarity. A true desktop blur would
+need a compositor or a captured backdrop.
+
+<p align="center">
+  <img src="docs/glass.png" width="49%" alt="Liquid Glass on the palette surface" />
+</p>
 
 ## A closer look
 

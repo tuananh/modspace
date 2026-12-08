@@ -232,6 +232,7 @@ func newLook(m paletteMetrics) *look {
 	l.actionGroup = s.Of(
 		s.Height(m.barButton), s.Radius(m.barRadius), s.Padding(m.v(3)),
 		s.Direction(s.Horizontal), s.Align(s.Center), s.Gap(m.v(2)),
+		s.Background(colors.controlFill),
 		s.Shadow(s.BoxShadow{Y: m.v(2), Blur: m.v(10), Color: colors.shadow}),
 	)
 
