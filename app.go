@@ -1152,9 +1152,7 @@ func (l *launcher) reloadApps(announce bool) {
 	}
 	l.refreshIconTheme()
 	l.loadingNow = true
-	if len(l.entries.Peek()) == 0 {
-		l.loading.Set(true)
-	}
+	l.loading.Set(true)
 	panel := l.panel
 	go func() {
 		started := time.Now()
@@ -1171,7 +1169,6 @@ func (l *launcher) reloadApps(announce bool) {
 		// Publish names first; decoding every icon takes much longer than
 		// listing the applications.
 		base := func() {
-			l.loading.Set(false)
 			l.entries.Set(entries)
 			l.loadedAt = l.now()
 			if !l.cfg.Seeded {
