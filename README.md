@@ -213,9 +213,9 @@ Cue ships with five JSON themes:
 | Catppuccin Latte | `catppuccin-latte` |
 | Monokai | `monokai` |
 
-Choose one in **Preferences → Theme**. Cue restarts once so every style is
-built from the new palette. The selection is saved as `"theme"` in the
-config.
+Choose one in **Preferences → Theme**. The palette rebuilds in place
+instantly, with no restart or flash. The selection is saved as `"theme"` in
+the config.
 
 <p align="center">
   <img src="docs/cue-light.png" width="49%" alt="The Cue Light theme" />

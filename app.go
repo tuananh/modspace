@@ -93,6 +93,7 @@ type launcher struct {
 	pending      *ui.Signal[*confirmRequest]
 	volumeOpen   *ui.Signal[bool]
 	volumeDraft  *ui.Signal[string]
+	themeRev     *ui.Signal[int]
 	toastMsg     *ui.Signal[*toast]
 
 	sections    *ui.Memo[[]launcherSection]
@@ -135,7 +136,7 @@ type launcher struct {
 	notify         func(title, body string)
 	after          func(time.Duration, func())
 	onHide         func()
-	relaunch       func()
+	setSystemTheme func(bool)
 }
 
 func newLauncher(cfg *config, m paletteMetrics, lk *look, d mygo.Display) *launcher {
@@ -157,6 +158,7 @@ func newLauncher(cfg *config, m paletteMetrics, lk *look, d mygo.Display) *launc
 		pending:        ui.NewSignal[*confirmRequest](nil),
 		volumeOpen:     ui.NewSignal(false),
 		volumeDraft:    ui.NewSignal(""),
+		themeRev:       ui.NewSignal(0),
 		toastMsg:       ui.NewSignal[*toast](nil),
 		rowEls:         map[string]ui.Element{},
 		iconCache:      map[string]*ui.Bitmap{},
@@ -167,7 +169,13 @@ func newLauncher(cfg *config, m paletteMetrics, lk *look, d mygo.Display) *launc
 		openAtLogin:    mygo.App.OpenAtLogin,
 		setOpenAtLogin: mygo.App.SetOpenAtLogin,
 		after:          func(d time.Duration, fn func()) { time.AfterFunc(d, fn) },
-		relaunch:       func() { mygo.App.Relaunch() },
+		setSystemTheme: func(dark bool) {
+			if dark {
+				mygo.Theme.SetSource(mygo.ThemeDark)
+			} else {
+				mygo.Theme.SetSource(mygo.ThemeLight)
+			}
+		},
 	}
 	l.displayScale = d.ScaleFactor
 	l.systemPoweroff = l.powerOff
@@ -185,8 +193,6 @@ func newLauncher(cfg *config, m paletteMetrics, lk *look, d mygo.Display) *launc
 
 // view builds the palette. It runs once as the window opens.
 func (l *launcher) view() {
-	c := ui.Current()
-	c.SetTheme(ui.DarkTheme())
 	l.viewReady = true
 	l.sections = ui.NewMemoFunc(func() []launcherSection {
 		l.usageRev.Get() // recompute as usage changes
@@ -225,7 +231,15 @@ func (l *launcher) view() {
 	ui.Shortcut(ui.Ctrl, ui.KeyEnter, l.revealChosen)
 	ui.Shortcut(ui.Ctrl, ui.KeyC, l.copyChosen)
 
-	ui.Box().Style(l.look.root, s.Background(s.Transparent)).Children(l.panelBody)
+	ui.Dynamic(func() {
+		l.themeRev.Get()
+		if activeTheme.Dark {
+			ui.Current().SetTheme(ui.DarkTheme())
+		} else {
+			ui.Current().SetTheme(ui.LightTheme())
+		}
+		ui.Box().Style(l.look.root, s.Background(s.Transparent)).Children(l.panelBody)
+	})
 }
 
 // panelBody is the palette's surface: one deep charcoal gradient, the

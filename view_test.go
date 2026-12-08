@@ -32,6 +32,7 @@ func testLauncher(t *testing.T) (*launcher, *config, *ui.Tester) {
 	l.systemPoweroff = func() error { return nil }
 	l.systemReboot = func() error { return nil }
 	l.systemLogout = func() error { return nil }
+	l.setSystemTheme = func(bool) {}
 	l.volumeSet = func(int) error { return nil }
 	l.volumeStep = func(int) (int, error) { return 50, nil }
 	l.volumeToggle = func() error { return nil }

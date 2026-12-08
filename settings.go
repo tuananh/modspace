@@ -128,7 +128,7 @@ func (l *launcher) settingsView() {
 				settingsRow(m, "Interface Scale", "100% by default; set \"scale\" in the config file to enlarge the palette.", func() {
 					ui.Text(fmt.Sprintf("%.0f%%", float64(m.scale)*100)).Style(s.FontSize(m.v(12.5)), s.TextColor(colors.textTertiary))
 				})
-				settingsRow(m, "Theme", "JSON themes; Cue restarts to apply.", func() {
+				settingsRow(m, "Theme", "JSON themes; applied instantly.", func() {
 					l.themeSelect(m)
 				})
 			})
@@ -270,16 +270,35 @@ func (l *launcher) themeSelect(m paletteMetrics) {
 	})
 }
 
-// applyTheme saves a theme and restarts Cue so every style is built again.
+// applyTheme saves a theme and rebuilds the palette in place.
 func (l *launcher) applyTheme(id string) {
 	if id == "" || id == activeTheme.ID {
 		return
 	}
+	th, ok := themeByID(id)
+	if !ok {
+		return
+	}
 	l.cfg.Theme = id
 	_ = l.cfg.save()
-	if l.relaunch != nil {
-		l.relaunch()
+	activeTheme = th
+	colors = th.colors
+	l.look = newLook(l.metrics)
+	if l.setSystemTheme != nil {
+		l.setSystemTheme(th.Dark)
 	}
+	l.themeRev.Update(func(n int) int { return n + 1 })
+	l.after(40*time.Millisecond, func() {
+		if l.panel == nil || !l.panel.IsVisible() {
+			return
+		}
+		l.panel.Update(func() {
+			l.panel.Focus()
+			if !l.settingsOpen.Peek() && l.input.Valid() {
+				l.input.Focus()
+			}
+		})
+	})
 }
 
 func parseShortcut(accel string) ui.KeyShortcut {

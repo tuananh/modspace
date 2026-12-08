@@ -50,15 +50,15 @@ func TestThemeFallbackAndUse(t *testing.T) {
 }
 
 func TestApplyTheme(t *testing.T) {
+	before := activeTheme.ID
+	defer useTheme(before)
 	l, cfg, _ := testLauncher(t)
-	relaunched := false
-	l.relaunch = func() { relaunched = true }
 	l.applyTheme("monokai")
 	if cfg.Theme != "monokai" {
 		t.Fatalf("theme = %q", cfg.Theme)
 	}
-	if !relaunched {
-		t.Fatal("theme change did not request a restart")
+	if activeTheme.ID != "monokai" {
+		t.Fatalf("active theme = %q", activeTheme.ID)
 	}
 }
 
