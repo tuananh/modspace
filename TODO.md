@@ -56,7 +56,7 @@ back on the clipboard with one selection.
 
 ### Later
 
-- [ ] Images and copied files, stored as separate blobs with a size cap.
+- [x] Images and copied files, stored as separate blobs with a size cap.
 - [ ] Pin important clips so they survive clearing and trimming.
 - [ ] "Paste" directly into the previously focused application, if the
       platform and the app support it reliably. Copy-only is the safe

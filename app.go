@@ -113,6 +113,7 @@ type launcher struct {
 	volumeInput      ui.Element
 	emojiEls         map[string]ui.Element
 	clipEls          map[string]ui.Element
+	clipImageCache   map[string]*ui.Bitmap
 	clips            []clipItem
 	clipWatchOff     func()
 	lastClipboardKey string

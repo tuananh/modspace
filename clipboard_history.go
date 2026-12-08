@@ -1,10 +1,13 @@
 package main
 
 import (
+	"bytes"
 	"crypto/sha1"
 	"encoding/hex"
 	"encoding/json"
 	"fmt"
+	"image"
+	_ "image/png"
 	"net/url"
 	"os"
 	"path/filepath"
@@ -14,6 +17,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/egoist/mygo"
+	"github.com/egoist/mygo/ui"
 )
 
 type clipKind string
@@ -23,9 +27,12 @@ const (
 	clipLink  clipKind = "link"
 	clipColor clipKind = "color"
 	clipFiles clipKind = "files"
+	clipImage clipKind = "image"
 
-	maxClipBytes = 100 * 1024
-	maxClipItems = 100
+	maxClipBytes      = 100 * 1024
+	maxClipItems      = 100
+	maxClipImageBytes = 8 * 1024 * 1024
+	maxClipImages     = 8
 )
 
 var colorClip = regexp.MustCompile(`(?i)^#(?:[0-9a-f]{3,4}|[0-9a-f]{6}|[0-9a-f]{8})$`)
@@ -35,6 +42,10 @@ type clipItem struct {
 	Kind     clipKind `json:"kind"`
 	Text     string   `json:"text,omitempty"`
 	Files    []string `json:"files,omitempty"`
+	Image    string   `json:"image,omitempty"`
+	ImageW   int      `json:"imageW,omitempty"`
+	ImageH   int      `json:"imageH,omitempty"`
+	Bytes    int64    `json:"bytes,omitempty"`
 	CopiedAt int64    `json:"copiedAt"`
 }
 
@@ -55,7 +66,7 @@ func clipboardHistoryPath() (string, error) {
 }
 
 func clipKey(item clipItem) string {
-	return string(item.Kind) + "\x00" + item.Text + "\x00" + strings.Join(item.Files, "\x00")
+	return string(item.Kind) + "\x00" + item.Text + "\x00" + strings.Join(item.Files, "\x00") + "\x00" + item.Image
 }
 
 func makeClipItem(text string, files []string, now time.Time) (clipItem, bool) {
@@ -90,6 +101,28 @@ func makeClipItem(text string, files []string, now time.Time) (clipItem, bool) {
 	return item, true
 }
 
+func makeImageClip(data []byte, now time.Time) (clipItem, bool) {
+	if len(data) == 0 || len(data) > maxClipImageBytes {
+		return clipItem{}, false
+	}
+	cfg, _, err := image.DecodeConfig(bytes.NewReader(data))
+	if err != nil {
+		return clipItem{}, false
+	}
+	sum := sha1.Sum(data)
+	name := hex.EncodeToString(sum[:12]) + ".png"
+	item := clipItem{
+		Kind:     clipImage,
+		Image:    name,
+		ImageW:   cfg.Width,
+		ImageH:   cfg.Height,
+		Bytes:    int64(len(data)),
+		CopiedAt: now.UnixNano(),
+	}
+	item.ID = hex.EncodeToString(sum[:8])
+	return item, true
+}
+
 func clipID(item clipItem) string {
 	sum := sha1.Sum([]byte(clipKey(item)))
 	return hex.EncodeToString(sum[:8])
@@ -108,7 +141,19 @@ func addClip(items []clipItem, item clipItem) []clipItem {
 	if len(out) > maxClipItems {
 		out = out[:maxClipItems]
 	}
-	return out
+	// Keep only the newest few image entries.
+	images := 0
+	kept := out[:0]
+	for _, old := range out {
+		if old.Kind == clipImage {
+			images++
+			if images > maxClipImages {
+				continue
+			}
+		}
+		kept = append(kept, old)
+	}
+	return kept
 }
 
 func loadClipHistory() []clipItem {
@@ -126,7 +171,7 @@ func loadClipHistory() []clipItem {
 	}
 	out := make([]clipItem, 0, len(file.Items))
 	for _, item := range file.Items {
-		if item.Kind == "" || (item.Text == "" && len(item.Files) == 0) {
+		if item.Kind == "" || (item.Text == "" && len(item.Files) == 0 && item.Image == "") {
 			continue
 		}
 		if item.ID == "" {
@@ -166,6 +211,9 @@ func saveClipHistory(items []clipItem) error {
 }
 
 func clipPreview(item clipItem) string {
+	if item.Kind == clipImage {
+		return fmt.Sprintf("Image  ·  %d × %d", item.ImageW, item.ImageH)
+	}
 	if item.Kind == clipFiles {
 		if len(item.Files) == 0 {
 			return "Files"
@@ -192,12 +240,17 @@ func clipTypeLabel(item clipItem) string {
 		return "Color"
 	case clipFiles:
 		return "Files"
+	case clipImage:
+		return "Image"
 	default:
 		return "Text"
 	}
 }
 
 func clipSizeLabel(item clipItem) string {
+	if item.Kind == clipImage {
+		return formatClipBytes(item.Bytes)
+	}
 	if item.Kind == clipFiles {
 		if len(item.Files) == 1 {
 			return "1 file"
@@ -205,6 +258,17 @@ func clipSizeLabel(item clipItem) string {
 		return fmt.Sprintf("%d files", len(item.Files))
 	}
 	return fmt.Sprintf("%d chars", utf8.RuneCountInString(item.Text))
+}
+
+func formatClipBytes(n int64) string {
+	switch {
+	case n >= 1024*1024:
+		return fmt.Sprintf("%.1f MB", float64(n)/(1024*1024))
+	case n >= 1024:
+		return fmt.Sprintf("%.1f KB", float64(n)/1024)
+	default:
+		return fmt.Sprintf("%d B", n)
+	}
 }
 
 func clipCopiedLabel(unixNano int64) string {
@@ -238,6 +302,94 @@ func clipDayLabel(unixNano int64) string {
 	}
 }
 
+func clipboardImagesDir() (string, error) {
+	path, err := clipboardHistoryPath()
+	if err != nil {
+		return "", err
+	}
+	return filepath.Join(filepath.Dir(path), "clipboard-images"), nil
+}
+
+func clipImagePath(name string) (string, error) {
+	if filepath.Base(name) != name || name == "" {
+		return "", os.ErrInvalid
+	}
+	dir, err := clipboardImagesDir()
+	if err != nil {
+		return "", err
+	}
+	return filepath.Join(dir, name), nil
+}
+
+func saveClipImage(item clipItem, data []byte) error {
+	path, err := clipImagePath(item.Image)
+	if err != nil {
+		return err
+	}
+	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
+		return err
+	}
+	tmp := path + ".tmp"
+	if err := os.WriteFile(tmp, data, 0o600); err != nil {
+		return err
+	}
+	return os.Rename(tmp, path)
+}
+
+func readClipImage(item clipItem) ([]byte, error) {
+	path, err := clipImagePath(item.Image)
+	if err != nil {
+		return nil, err
+	}
+	return os.ReadFile(path)
+}
+
+func (l *launcher) cleanupClipImages() {
+	dir, err := clipboardImagesDir()
+	if err != nil {
+		return
+	}
+	keep := map[string]bool{}
+	for _, item := range l.clips {
+		if item.Kind == clipImage && item.Image != "" {
+			keep[item.Image] = true
+		}
+	}
+	entries, err := os.ReadDir(dir)
+	if err != nil {
+		return
+	}
+	for _, entry := range entries {
+		if entry.IsDir() || keep[entry.Name()] {
+			continue
+		}
+		_ = os.Remove(filepath.Join(dir, entry.Name()))
+	}
+}
+
+func (l *launcher) clipBitmap(item clipItem, maxSide int) *ui.Bitmap {
+	if item.Kind != clipImage {
+		return nil
+	}
+	key := fmt.Sprintf("%s@%d", item.Image, maxSide)
+	if l.clipImageCache == nil {
+		l.clipImageCache = map[string]*ui.Bitmap{}
+	}
+	if bmp := l.clipImageCache[key]; bmp != nil {
+		return bmp
+	}
+	data, err := readClipImage(item)
+	if err != nil {
+		return nil
+	}
+	bmp, err := ui.DecodeBitmapScaled(data, maxSide)
+	if err != nil {
+		return nil
+	}
+	l.clipImageCache[key] = bmp
+	return bmp
+}
+
 func (l *launcher) loadClips() {
 	l.clips = loadClipHistory()
 }
@@ -245,10 +397,18 @@ func (l *launcher) loadClips() {
 func (l *launcher) captureClipboard() {
 	files, _ := mygo.Clipboard.ReadFiles()
 	text := mygo.Clipboard.ReadText()
+	var item clipItem
+	var ok bool
+	var imageData []byte
 	if len(files) == 0 && strings.TrimSpace(text) == "" {
-		return
+		imageData = mygo.Clipboard.ReadImage()
+		if len(imageData) == 0 {
+			return
+		}
+		item, ok = makeImageClip(imageData, l.now())
+	} else {
+		item, ok = makeClipItem(text, files, l.now())
 	}
-	item, ok := makeClipItem(text, files, l.now())
 	if !ok {
 		return
 	}
@@ -256,7 +416,13 @@ func (l *launcher) captureClipboard() {
 	if key == l.lastClipboardKey && time.Since(l.lastClipboardAt) < 2*time.Second {
 		return
 	}
+	if item.Kind == clipImage {
+		if err := saveClipImage(item, imageData); err != nil {
+			return
+		}
+	}
 	l.clips = addClip(l.clips, item)
+	l.cleanupClipImages()
 	l.clipRev.Update(func(n int) int { return n + 1 })
 	_ = saveClipHistory(l.clips)
 }
@@ -266,6 +432,8 @@ func (l *launcher) clearClips() {
 	l.clipChosen.Set("")
 	l.clipRev.Update(func(n int) int { return n + 1 })
 	_ = saveClipHistory(nil)
+	l.cleanupClipImages()
+	l.clipImageCache = nil
 	l.showToast("Clipboard history cleared", toastPlain)
 }
 
@@ -273,9 +441,14 @@ func (l *launcher) copyClip(item clipItem) {
 	key := clipKey(item)
 	l.lastClipboardKey = key
 	l.lastClipboardAt = time.Now()
-	if item.Kind == clipFiles {
+	switch item.Kind {
+	case clipFiles:
 		_ = mygo.Clipboard.WriteFiles(item.Files...)
-	} else {
+	case clipImage:
+		if data, err := readClipImage(item); err == nil {
+			_ = mygo.Clipboard.WriteImage(data)
+		}
+	default:
 		mygo.Clipboard.WriteText(item.Text)
 	}
 	l.hide()

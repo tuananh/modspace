@@ -1,6 +1,11 @@
 package main
 
 import (
+	"bytes"
+	"fmt"
+	"image"
+	"image/color"
+	"image/png"
 	"os"
 	"strings"
 	"testing"
@@ -106,5 +111,77 @@ func TestClipboardView(t *testing.T) {
 	}
 	if !tt.HasText("https://example.com/docs") {
 		t.Fatalf("link preview missing: %v", tt.Texts())
+	}
+}
+
+func testPNG(t *testing.T) []byte {
+	t.Helper()
+	img := image.NewRGBA(image.Rect(0, 0, 4, 3))
+	for y := 0; y < 3; y++ {
+		for x := 0; x < 4; x++ {
+			img.Set(x, y, color.RGBA{R: uint8(x * 60), G: 80, B: 200, A: 255})
+		}
+	}
+	var buf bytes.Buffer
+	if err := png.Encode(&buf, img); err != nil {
+		t.Fatal(err)
+	}
+	return buf.Bytes()
+}
+
+func TestImageClip(t *testing.T) {
+	t.Setenv("XDG_DATA_HOME", t.TempDir())
+	data := testPNG(t)
+	item, ok := makeImageClip(data, nowForTest())
+	if !ok {
+		t.Fatal("image was not accepted")
+	}
+	if item.Kind != clipImage || item.ImageW != 4 || item.ImageH != 3 || item.Bytes == 0 {
+		t.Fatalf("image item: %+v", item)
+	}
+	if err := saveClipImage(item, data); err != nil {
+		t.Fatal(err)
+	}
+	path, err := clipImagePath(item.Image)
+	if err != nil {
+		t.Fatal(err)
+	}
+	info, err := os.Stat(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if info.Mode().Perm() != 0o600 {
+		t.Fatalf("image mode = %o", info.Mode().Perm())
+	}
+	l, _, _ := testLauncher(t)
+	if bmp := l.clipBitmap(item, 64); bmp == nil {
+		t.Fatal("image did not decode")
+	}
+	if got := filterClips([]clipItem{item}, "", clipImage); len(got) != 1 {
+		t.Fatalf("image filter: %+v", got)
+	}
+	if clipTypeLabel(item) != "Image" || clipPreview(item) != "Image  ·  4 × 3" {
+		t.Fatalf("image labels: %q %q", clipTypeLabel(item), clipPreview(item))
+	}
+}
+
+func TestImageClipCap(t *testing.T) {
+	t.Setenv("XDG_DATA_HOME", t.TempDir())
+	var items []clipItem
+	data := testPNG(t)
+	for i := 0; i < maxClipImages+2; i++ {
+		item, _ := makeImageClip(data, nowForTest())
+		item.ID = fmt.Sprintf("image-%d", i)
+		item.Image = fmt.Sprintf("image-%d.png", i)
+		items = addClip(items, item)
+	}
+	images := 0
+	for _, item := range items {
+		if item.Kind == clipImage {
+			images++
+		}
+	}
+	if images != maxClipImages {
+		t.Fatalf("images kept = %d", images)
 	}
 }

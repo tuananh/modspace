@@ -18,6 +18,7 @@ var clipFilters = []struct {
 	{"link", "Links"},
 	{"color", "Colors"},
 	{"files", "Files"},
+	{"image", "Images"},
 }
 
 func clipFilterLabel(id string) string {
@@ -270,6 +271,16 @@ func (l *launcher) clipIcon(item clipItem) {
 		)
 		return
 	}
+	if item.Kind == clipImage {
+		if bmp := l.clipBitmap(item, 26); bmp != nil {
+			ui.Image(bmp).Fit(ui.Cover).Style(
+				s.Width(m.v(26)), s.Height(m.v(26)), s.NoShrink(true), s.Radius(m.v(7)),
+			)
+			return
+		}
+		l.iconTile(glyphCamera, tintPurple, m.v(26))
+		return
+	}
 	switch item.Kind {
 	case clipLink:
 		l.iconTile(glyphGlobe, tintSky, m.v(26))
@@ -289,6 +300,14 @@ func (l *launcher) clipPreviewCard(item clipItem) {
 		s.BorderWidth(m.v(1)), s.BorderColor(colors.borderSoft),
 	).Children(func() {
 		switch item.Kind {
+		case clipImage:
+			if bmp := l.clipBitmap(item, 420); bmp != nil {
+				ui.Image(bmp).Fit(ui.Contain).Style(
+					s.Width(s.Fill), s.Height(m.v(132)), s.Radius(m.v(8)),
+				)
+			} else {
+				ui.Text("Image unavailable").Style(s.FontSize(m.v(12)), s.TextColor(colors.textTertiary))
+			}
 		case clipColor:
 			ui.Row().Style(s.Gap(m.v(12)), s.Align(s.Center)).Children(func() {
 				ui.Box().Style(
@@ -331,6 +350,9 @@ func (l *launcher) clipInfo(item clipItem) {
 		l.clipInfoRow("Type", clipTypeLabel(item))
 		l.clipInfoRow("Source", "Clipboard")
 		l.clipInfoRow("Size", clipSizeLabel(item))
+		if item.Kind == clipImage {
+			l.clipInfoRow("Dimensions", fmt.Sprintf("%d × %d", item.ImageW, item.ImageH))
+		}
 		l.clipInfoRow("Copied", clipCopiedLabel(item.CopiedAt))
 	})
 }
