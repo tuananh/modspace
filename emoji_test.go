@@ -79,7 +79,7 @@ func TestEmojiView(t *testing.T) {
 	l, _, tt := testLauncher(t)
 	l.openEmoji()
 	tt.Frame()
-	if !tt.HasText("All categories") || !tt.HasText("Tone: Default") {
+	if !tt.HasText("All categories") || !tt.HasText("Default skin tone") {
 		t.Fatalf("emoji view: %v", tt.Texts())
 	}
 	l.emojiHover.Set("😀")
@@ -125,10 +125,10 @@ func TestEmojiToneDropdown(t *testing.T) {
 		t.Fatal(err)
 	}
 	tt.Frame()
-	if !tt.HasText("Medium light") {
+	if !tt.HasText("Medium light skin tone") {
 		t.Fatalf("tone options missing: %v", tt.Texts())
 	}
-	if err := tt.Click("Dark"); err != nil {
+	if err := tt.Click("Dark skin tone"); err != nil {
 		t.Fatal(err)
 	}
 	tt.Frame()

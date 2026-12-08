@@ -55,6 +55,19 @@ func emojiToneLabel(id string) string {
 	return "Default"
 }
 
+func emojiToneTitle(id string) string {
+	return emojiToneLabel(id) + " skin tone"
+}
+
+// emojiToneSwatch is a hand in the tone, so the control shows the color as
+// well as its name.
+func emojiToneSwatch(id string) string {
+	if i := emojiToneIndex(id); i >= 0 {
+		return "✋" + string(rune(0x1F3FB+i))
+	}
+	return "✋"
+}
+
 func emojiToneIndex(id string) int {
 	switch normalizeEmojiTone(id) {
 	case "light":

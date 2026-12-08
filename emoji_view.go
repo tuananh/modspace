@@ -190,14 +190,16 @@ func (l *launcher) emojiToneSelect() {
 	m := l.metrics
 	sel := ui.SelectBase(l.emojiTone)
 	sel.Trigger.Label("Skin tone").Style(
-		s.Width(m.v(150)), s.Height(m.v(26)),
+		s.Width(m.v(180)), s.Height(m.v(26)),
 		s.Padding(0, m.v(9)), s.Radius(m.v(13)),
 		s.Direction(s.Horizontal), s.Align(s.Center), s.Gap(m.v(5)),
 		s.Background(colors.controlFill),
 		s.Hover(s.Background(colors.controlHover)),
 		s.Cursor(s.CursorPointer), s.NoShrink(true),
 	).Children(func() {
-		ui.Text(func() string { return "Tone: " + emojiToneLabel(l.emojiTone.Get()) }).
+		ui.Text(func() string { return emojiToneSwatch(l.emojiTone.Get()) }).
+			Style(s.FontSize(m.v(15)), s.NoShrink(true))
+		ui.Text(func() string { return emojiToneTitle(l.emojiTone.Get()) }).
 			Style(s.Grow(1), s.SingleLine(true), s.FontSize(m.v(12)), s.FontWeight(s.Medium), s.TextColor(colors.textSecondary))
 		ui.Icon(glyphChevronDown).Style(s.Width(m.v(13)), s.Height(m.v(13)), s.TextColor(colors.textTertiary))
 	})
@@ -208,13 +210,14 @@ func (l *launcher) emojiToneSelect() {
 			s.Shadow(s.BoxShadow{Y: m.v(8), Blur: m.v(24), Color: colors.shadow}),
 		)
 		for _, tone := range emojiTones {
-			item := sel.Item(tone.id).Label(tone.label).Style(
+			item := sel.Item(tone.id).Label(emojiToneTitle(tone.id)).Style(
 				s.Height(m.v(30)), s.Width(s.Fill), s.Padding(0, m.v(8)), s.Radius(m.v(7)),
 				s.Direction(s.Horizontal), s.Align(s.Center), s.Gap(m.v(8)),
 				s.Hover(s.Background(colors.controlFill)),
 			)
 			item.Children(func() {
-				ui.Text(tone.label).Style(s.Grow(1), s.SingleLine(true), s.FontSize(m.v(12.5)), s.TextColor(colors.textPrimary))
+				ui.Text(emojiToneSwatch(tone.id)).Style(s.FontSize(m.v(15)), s.NoShrink(true))
+				ui.Text(emojiToneTitle(tone.id)).Style(s.Grow(1), s.SingleLine(true), s.FontSize(m.v(12.5)), s.TextColor(colors.textPrimary))
 				if normalizeEmojiTone(l.emojiTone.Peek()) == tone.id {
 					ui.Icon(glyphCheck).Style(s.Width(m.v(14)), s.Height(m.v(14)), s.TextColor(colors.success))
 				}
