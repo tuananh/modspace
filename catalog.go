@@ -124,7 +124,7 @@ func (l *launcher) loadIcons(entries []entry) []entry {
 		}
 		l.iconCache[out[i].path] = bitmap
 		out[i].icon = bitmap
-		saveCachedIcon(out[i].path, px, data)
+		saveCachedIcon(out[i].path, px, l.iconTheme, data)
 	}
 	return out
 }

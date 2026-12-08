@@ -105,6 +105,7 @@ type launcher struct {
 	displayScale float64
 	rowEls       map[string]ui.Element
 	iconCache    map[string]*ui.Bitmap
+	iconTheme    string
 	commands     []entry
 	menuItems    []menuItem
 	shortcut     string
@@ -161,6 +162,7 @@ func newLauncher(cfg *config, m paletteMetrics, lk *look, d mygo.Display) *launc
 		toastMsg:       ui.NewSignal[*toast](nil),
 		rowEls:         map[string]ui.Element{},
 		iconCache:      map[string]*ui.Bitmap{},
+		iconTheme:      "default",
 		now:            time.Now,
 		launchApp:      mygo.Shell.LaunchApp,
 		openExternal:   mygo.Shell.OpenExternal,
@@ -1089,6 +1091,9 @@ func (l *launcher) show() {
 	l.about.Set(false)
 	l.pending.Set(nil)
 	l.volumeOpen.Set(false)
+	if !l.loadingNow && l.refreshIconTheme() {
+		l.reloadApps(false)
+	}
 	l.loadIfStale()
 	l.land()
 	l.shownAt = time.Now()
@@ -1145,6 +1150,7 @@ func (l *launcher) reloadApps(announce bool) {
 	if l.loadingNow {
 		return
 	}
+	l.refreshIconTheme()
 	l.loadingNow = true
 	if len(l.entries.Peek()) == 0 {
 		l.loading.Set(true)

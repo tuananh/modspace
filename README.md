@@ -162,7 +162,9 @@ entries are listed, then decodes the icons in the background, so results do
 not wait on the slower icon pass.
 
 That scan writes the app list to `~/.cache/cue/apps.json` and each icon to
-`~/.cache/cue/icons/`. A later launch loads both before its first frame; on
+`~/.cache/cue/icons/`. Icons are cached per GTK icon theme; changing the
+icon theme and summoning Cue (or pressing `Ctrl+R`) reloads them for the new
+theme. A later launch loads the list and icons before its first frame; on
 this machine the palette and its cached results appear in roughly 120–150 ms.
 The cache is considered fresh for five minutes, after which the next summon
 refreshes it in the background. `Ctrl+R` / **Reload Applications** always

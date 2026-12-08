@@ -103,6 +103,22 @@ func saveAppCache(apps []mygo.InstalledApp) error {
 	return os.Rename(tmp, path)
 }
 
+// refreshIconTheme notices a system icon-theme change and drops the
+// decoded icons so the next scan asks GTK for the current theme's icons.
+func (l *launcher) refreshIconTheme() bool {
+	name := iconThemeName()
+	if name == "" {
+		name = "default"
+	}
+	changed := l.iconTheme != name
+	l.iconTheme = name
+	if changed {
+		l.iconCache = map[string]*ui.Bitmap{}
+		logf("icon theme: %s", name)
+	}
+	return changed
+}
+
 func (l *launcher) iconPixels() int {
 	scale := l.displayScale
 	if scale < 1 {
@@ -111,17 +127,17 @@ func (l *launcher) iconPixels() int {
 	return int(float64(l.metrics.rowIcon)*scale*1.25 + 0.5)
 }
 
-func iconCachePath(appPath string, px int) (string, error) {
+func iconCachePath(appPath string, px int, theme string) (string, error) {
 	dir, err := cueCacheDir()
 	if err != nil {
 		return "", err
 	}
-	sum := sha256.Sum256([]byte(appPath))
+	sum := sha256.Sum256([]byte(theme + "\x00" + appPath))
 	return filepath.Join(dir, "icons", fmt.Sprintf("%x-%d.png", sum[:8], px)), nil
 }
 
-func loadCachedIcon(appPath string, px int) ([]byte, bool) {
-	path, err := iconCachePath(appPath, px)
+func loadCachedIcon(appPath string, px int, theme string) ([]byte, bool) {
+	path, err := iconCachePath(appPath, px, theme)
 	if err != nil {
 		return nil, false
 	}
@@ -132,11 +148,11 @@ func loadCachedIcon(appPath string, px int) ([]byte, bool) {
 	return data, true
 }
 
-func saveCachedIcon(appPath string, px int, data []byte) {
+func saveCachedIcon(appPath string, px int, theme string, data []byte) {
 	if len(data) == 0 {
 		return
 	}
-	path, err := iconCachePath(appPath, px)
+	path, err := iconCachePath(appPath, px, theme)
 	if err != nil {
 		return
 	}
@@ -163,7 +179,7 @@ func (l *launcher) loadCachedIcons(entries []entry) ([]entry, bool) {
 			entries[i].icon = l.iconCache[entries[i].path]
 			continue
 		}
-		data, ok := loadCachedIcon(entries[i].path, px)
+		data, ok := loadCachedIcon(entries[i].path, px, l.iconTheme)
 		if !ok {
 			missing = true
 			continue
@@ -183,6 +199,7 @@ func (l *launcher) loadCachedIcons(entries []entry) ([]entry, bool) {
 // built. It reports whether it found a cache, whether that cache is fresh,
 // and whether any icons are still missing.
 func (l *launcher) primeAppCache() (primed, fresh, missingIcons bool) {
+	l.refreshIconTheme()
 	apps, savedAt, ok := loadAppCache()
 	if !ok {
 		return false, false, true

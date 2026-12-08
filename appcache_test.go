@@ -50,12 +50,25 @@ func TestAppCacheRejectsCorruptFile(t *testing.T) {
 
 func TestIconCacheRoundTrip(t *testing.T) {
 	t.Setenv("XDG_CACHE_HOME", t.TempDir())
-	saveCachedIcon("/apps/firefox.desktop", 33, []byte("png"))
-	got, ok := loadCachedIcon("/apps/firefox.desktop", 33)
+	saveCachedIcon("/apps/firefox.desktop", 33, "Papirus", []byte("png"))
+	got, ok := loadCachedIcon("/apps/firefox.desktop", 33, "Papirus")
 	if !ok || string(got) != "png" {
 		t.Fatalf("icon cache = %q, %v", got, ok)
 	}
-	if _, ok := loadCachedIcon("/apps/firefox.desktop", 34); ok {
+	if _, ok := loadCachedIcon("/apps/firefox.desktop", 34, "Papirus"); ok {
 		t.Fatal("icon cache ignored the pixel size")
+	}
+}
+
+func TestIconCacheThemeSeparated(t *testing.T) {
+	t.Setenv("XDG_CACHE_HOME", t.TempDir())
+	saveCachedIcon("/apps/firefox.desktop", 33, "Papirus", []byte("papirus"))
+	if _, ok := loadCachedIcon("/apps/firefox.desktop", 33, "Adwaita"); ok {
+		t.Fatal("icon from another theme was reused")
+	}
+	saveCachedIcon("/apps/firefox.desktop", 33, "Adwaita", []byte("adwaita"))
+	got, ok := loadCachedIcon("/apps/firefox.desktop", 33, "Adwaita")
+	if !ok || string(got) != "adwaita" {
+		t.Fatalf("adwaita icon = %q, %v", got, ok)
 	}
 }
