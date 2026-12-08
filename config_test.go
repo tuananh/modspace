@@ -28,6 +28,7 @@ func TestConfigRoundTrip(t *testing.T) {
 	}
 	c.Theme = "monokai"
 	c.Glass = "strong"
+	c.Renderer = "cpu"
 	c.WindowX, c.WindowY, c.WindowSet = 120, 80, true
 	if err := c.save(); err != nil {
 		t.Fatal(err)
@@ -41,6 +42,9 @@ func TestConfigRoundTrip(t *testing.T) {
 	}
 	if got.Glass != "strong" {
 		t.Fatalf("glass: %q", got.Glass)
+	}
+	if got.Renderer != "cpu" {
+		t.Fatalf("renderer: %q", got.Renderer)
 	}
 }
 

@@ -42,6 +42,8 @@ well under a second.
 - **Liquid Glass**: the main surface, footer controls, menus, cards and the
   Quick Web chip use MyGo's glass material. Choose Off, Subtle, Regular or
   Strong in Preferences.
+- **GPU or CPU rendering**: GPU is the default; a lower-memory CPU renderer
+  is available in Preferences.
 - **No backdrop capture**: the surface is a solid gradient from the selected
   theme, so the palette looks the same over any application and needs no
   compositor or screenshot permission.
@@ -170,6 +172,13 @@ The cache is considered fresh for five minutes, after which the next summon
 refreshes it in the background. `Ctrl+R` / **Reload Applications** always
 rescans. The cache directory is safe to delete.
 
+## Renderer
+
+Cue draws with the GPU by default. Preferences → **Renderer** can switch to
+**CPU (lower memory)**, which avoids Mesa's Vulkan/LLVM stack and lowers
+memory use, at the cost of drawing the UI on the CPU. The renderer is chosen
+before GTK starts, so the change applies when Cue restarts.
+
 ## Configuration
 
 Cue stores its state in `$XDG_CONFIG_HOME/cue/config.json` — normally
@@ -187,6 +196,7 @@ while Cue is not running.
   "scale": 1,
   "theme": "monokai",
   "glass": "regular",
+  "renderer": "gpu",
   "seeded": true
 }
 ```
@@ -196,6 +206,7 @@ while Cue is not running.
 - `scale` enlarges the palette (`1`, or absent, is 100%; `1.25` is 125%).
 - `theme` is the id of the selected theme (`cue` by default).
 - `glass` is `off`, `subtle`, `regular` or `strong`.
+- `renderer` is `gpu` (default) or `cpu` (lower memory; applies after restart).
 - `seeded` records that the first run suggested favorites, so removing
   them all does not bring them back.
 - `windowX`, `windowY` and `windowSet` store the palette's last position.

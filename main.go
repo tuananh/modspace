@@ -16,6 +16,7 @@ func main() {
 		return
 	}
 	cfg := loadConfig(configPath())
+	applyRenderer(cfg.Renderer)
 	useTheme(cfg.Theme)
 	mygo.App.SetName(appName)
 	mygo.App.SetActivationPolicy(mygo.ActivationPolicyAccessory)

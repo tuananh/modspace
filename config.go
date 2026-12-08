@@ -31,6 +31,8 @@ type config struct {
 	Theme string `json:"theme,omitempty"`
 	// Glass is the Liquid Glass level: off, subtle, regular or strong.
 	Glass string `json:"glass,omitempty"`
+	// Renderer is "gpu" (the default) or "cpu" (lower memory).
+	Renderer string `json:"renderer,omitempty"`
 	// Window position, saved when the palette is dismissed.
 	WindowX   int  `json:"windowX,omitempty"`
 	WindowY   int  `json:"windowY,omitempty"`

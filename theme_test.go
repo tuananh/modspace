@@ -77,6 +77,9 @@ func TestViewThemePicker(t *testing.T) {
 	if !tt.HasText("Glass") {
 		t.Fatalf("no glass setting: %v", tt.Texts())
 	}
+	if !tt.HasText("Renderer") {
+		t.Fatalf("no renderer setting: %v", tt.Texts())
+	}
 	if err := tt.Click("Theme"); err != nil {
 		t.Fatal(err)
 	}

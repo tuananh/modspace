@@ -134,6 +134,9 @@ func (l *launcher) settingsView() {
 				settingsRow(m, "Glass", "Liquid Glass over the surface and floating UI.", func() {
 					l.glassSelect(m)
 				})
+				settingsRow(m, "Renderer", "GPU by default; CPU uses less memory. Applies after restart.", func() {
+					l.rendererSelect(m, status)
+				})
 			})
 
 			settingsCard(m, "Applications", func() {
@@ -314,6 +317,54 @@ func (l *launcher) glassSelect(m paletteMetrics) {
 		if id != prev {
 			l.applyGlassLevel(id)
 		}
+	})
+}
+
+// rendererSelect is the GPU / CPU renderer dropdown. The renderer is chosen
+// before GTK starts, so a change takes effect when Cue restarts.
+func (l *launcher) rendererSelect(m paletteMetrics, status *ui.Signal[string]) {
+	choice := ui.NewSignal(parseRenderer(l.cfg.Renderer))
+	sel := ui.SelectBase(choice)
+	sel.Trigger.Label("Renderer").Style(
+		s.Width(m.v(196)), s.Height(m.v(30)),
+		s.Padding(0, m.v(10)), s.Radius(m.v(7)),
+		s.Direction(s.Horizontal), s.Align(s.Center), s.Gap(m.v(6)),
+		s.Background(colors.controlFill),
+		s.Hover(s.Background(colors.controlHover)),
+		s.BorderWidth(m.v(1)), s.BorderColor(colors.borderSoft),
+		s.Cursor(s.CursorPointer),
+	).Children(func() {
+		ui.Text(func() string { return rendererLabel(choice.Get()) }).
+			Style(s.Grow(1), s.SingleLine(true), s.FontSize(m.v(12.5)), s.TextColor(colors.textPrimary))
+		ui.Icon(glyphChevronDown).Style(s.Width(m.v(14)), s.Height(m.v(14)), s.TextColor(colors.textTertiary))
+	})
+	sel.Popup(func(panel ui.Element) {
+		panel.Style(
+			s.Background(colors.menu), s.Padding(m.v(6)), s.Radius(m.v(12)),
+			s.BorderWidth(m.v(1)), s.BorderColor(colors.menuBorder),
+			s.Shadow(s.BoxShadow{Y: m.v(8), Blur: m.v(24), Color: colors.shadow}),
+		)
+		for _, mode := range rendererModes {
+			item := sel.Item(mode.id).Label(mode.description).Style(
+				s.Height(m.v(30)), s.Width(s.Fill), s.Padding(0, m.v(8)), s.Radius(m.v(7)),
+				s.Direction(s.Horizontal), s.Align(s.Center), s.Gap(m.v(8)),
+				s.Hover(s.Background(colors.controlFill)),
+			)
+			item.Children(func() {
+				ui.Text(mode.description).Style(s.Grow(1), s.SingleLine(true), s.FontSize(m.v(12.5)), s.TextColor(colors.textPrimary))
+				if parseRenderer(mode.id) == parseRenderer(choice.Peek()) {
+					ui.Icon(glyphCheck).Style(s.Width(m.v(14)), s.Height(m.v(14)), s.TextColor(colors.success))
+				}
+			})
+		}
+	})
+	ui.Watch(choice.Get, func(id, prev string) {
+		if id == prev {
+			return
+		}
+		l.cfg.Renderer = parseRenderer(id)
+		_ = l.cfg.save()
+		status.Set("Restart Cue to apply the renderer.")
 	})
 }
 
