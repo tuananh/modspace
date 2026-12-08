@@ -125,10 +125,10 @@ func TestEmojiToneDropdown(t *testing.T) {
 		t.Fatal(err)
 	}
 	tt.Frame()
-	if !tt.HasText("Medium light skin tone") {
+	if !tt.HasText("Medium light") {
 		t.Fatalf("tone options missing: %v", tt.Texts())
 	}
-	if err := tt.Click("Dark skin tone"); err != nil {
+	if err := tt.Click("Dark"); err != nil {
 		t.Fatal(err)
 	}
 	tt.Frame()
