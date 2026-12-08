@@ -128,16 +128,9 @@ func (l *launcher) settingsView() {
 				settingsRow(m, "Interface Scale", "100% by default; set \"scale\" in the config file to enlarge the palette.", func() {
 					ui.Text(fmt.Sprintf("%.0f%%", float64(m.scale)*100)).Style(s.FontSize(m.v(12.5)), s.TextColor(colors.textTertiary))
 				})
-			})
-
-			settingsCard(m, "Theme", func() {
-				for _, th := range themeCatalog {
-					l.themeRow(m, th)
-				}
-				ui.Text("Themes are JSON. Add your own in ~/.config/cue/themes.").
-					Style(s.FontSize(m.v(11)), s.TextColor(colors.textTertiary))
-				ui.Text("Cue restarts to apply a theme.").
-					Style(s.FontSize(m.v(11)), s.TextColor(colors.textTertiary))
+				settingsRow(m, "Theme", "JSON themes; Cue restarts to apply.", func() {
+					l.themeSelect(m)
+				})
 			})
 
 			settingsCard(m, "Applications", func() {
@@ -222,29 +215,57 @@ func settingsButton(m paletteMetrics, label string, fn func()) ui.Element {
 	return row
 }
 
-// themeRow is one selectable theme in Preferences.
-func (l *launcher) themeRow(m paletteMetrics, th theme) {
-	selected := th.ID == activeTheme.ID
-	attrs := []s.Attr{
-		s.Height(m.v(30)), s.Width(s.Fill), s.Padding(0, m.v(6)), s.Radius(m.v(7)),
-		s.Direction(s.Horizontal), s.Align(s.Center), s.Gap(m.v(8)),
+// themeSelect is the compact theme dropdown in Preferences.
+func (l *launcher) themeSelect(m paletteMetrics) {
+	choice := ui.NewSignal(activeTheme.ID)
+	sel := ui.SelectBase(choice)
+	sel.Trigger.Label("Theme").Style(
+		s.Width(m.v(196)), s.Height(m.v(30)),
+		s.Padding(0, m.v(10)), s.Radius(m.v(7)),
+		s.Direction(s.Horizontal), s.Align(s.Center), s.Gap(m.v(6)),
+		s.Background(colors.controlFill),
+		s.Hover(s.Background(colors.controlHover)),
+		s.BorderWidth(m.v(1)), s.BorderColor(colors.borderSoft),
 		s.Cursor(s.CursorPointer),
-		s.Hover(s.Background(colors.controlFill)),
-	}
-	if selected {
-		attrs = append(attrs, s.Background(colors.selection))
-	}
-	ui.Row().Style(s.Of(attrs...)).OnClick(func() { l.applyTheme(th.ID) }).Children(func() {
-		for _, swatch := range []s.Color{th.colors.panelTop, th.colors.accent, th.colors.textPrimary} {
-			ui.Box().Style(
-				s.Width(m.v(10)), s.Height(m.v(10)), s.Radius(m.v(3)),
-				s.Background(swatch),
-				s.BorderWidth(1), s.BorderColor(colors.tileBorder),
+	).Children(func() {
+		ui.Text(func() string {
+			if th, ok := themeByID(choice.Get()); ok {
+				return th.Name
+			}
+			return choice.Get()
+		}).Style(s.Grow(1), s.SingleLine(true), s.FontSize(m.v(12.5)), s.TextColor(colors.textPrimary))
+		ui.Icon(glyphChevronDown).Style(s.Width(m.v(14)), s.Height(m.v(14)), s.TextColor(colors.textTertiary))
+	})
+	sel.Popup(func(panel ui.Element) {
+		panel.Style(
+			s.Background(colors.menu), s.Padding(m.v(6)), s.Radius(m.v(12)),
+			s.BorderWidth(m.v(1)), s.BorderColor(colors.menuBorder),
+			s.Shadow(s.BoxShadow{Y: m.v(8), Blur: m.v(24), Color: colors.shadow}),
+		)
+		for _, th := range themeCatalog {
+			item := sel.Item(th.ID).Label(th.Name).Style(
+				s.Height(m.v(30)), s.Width(s.Fill), s.Padding(0, m.v(7)), s.Radius(m.v(7)),
+				s.Direction(s.Horizontal), s.Align(s.Center), s.Gap(m.v(7)),
+				s.Hover(s.Background(colors.controlFill)),
 			)
+			item.Children(func() {
+				for _, swatch := range []s.Color{th.colors.panelTop, th.colors.accent, th.colors.textPrimary} {
+					ui.Box().Style(
+						s.Width(m.v(9)), s.Height(m.v(9)), s.Radius(m.v(3)),
+						s.Background(swatch),
+						s.BorderWidth(1), s.BorderColor(colors.tileBorder),
+					)
+				}
+				ui.Text(th.Name).Style(s.Grow(1), s.SingleLine(true), s.FontSize(m.v(12.5)), s.TextColor(colors.textPrimary))
+				if activeTheme.ID == th.ID {
+					ui.Icon(glyphCheck).Style(s.Width(m.v(14)), s.Height(m.v(14)), s.TextColor(colors.success))
+				}
+			})
 		}
-		ui.Text(th.Name).Style(s.FontSize(m.v(12.5)), s.TextColor(colors.textPrimary), s.Grow(1), s.SingleLine(true))
-		if selected {
-			ui.Icon(glyphCheck).Style(s.Width(m.v(14)), s.Height(m.v(14)), s.TextColor(colors.success))
+	})
+	ui.Watch(choice.Get, func(id, prev string) {
+		if id != prev {
+			l.applyTheme(id)
 		}
 	})
 }

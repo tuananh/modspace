@@ -71,7 +71,14 @@ func TestViewThemePicker(t *testing.T) {
 	tt.Frame()
 	tt.Key(0, ui.KeyEnter) // Enter opens the selected Preferences command.
 	tt.Frame()
-	if !tt.HasText("Catppuccin Mocha") || !tt.HasText("Monokai") {
+	if !tt.HasText("Cue Dark") {
+		t.Fatalf("no theme dropdown: %v", tt.Texts())
+	}
+	if err := tt.Click("Theme"); err != nil {
+		t.Fatal(err)
+	}
+	tt.Frame()
+	if !tt.HasText("Catppuccin Mocha") || !tt.HasText("Cue Light") || !tt.HasText("Monokai") {
 		t.Fatalf("no theme choices: %v", tt.Texts())
 	}
 }
