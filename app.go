@@ -16,6 +16,7 @@ import (
 
 	"github.com/egoist/mygo"
 	s "github.com/egoist/mygo/style"
+	"github.com/egoist/mygo/transfer"
 	"github.com/egoist/mygo/ui"
 )
 
@@ -1594,6 +1595,28 @@ func (l *launcher) ready() {
 	l.registerShortcut()
 	l.setUpTray()
 	l.clipWatchOff = mygo.Clipboard.OnChanged(l.clipboardChanged)
+
+	if os.Getenv("CUE_DEBUG_CLIP") != "" {
+		for _, delay := range []time.Duration{2 * time.Second, 5 * time.Second} {
+			delay := delay
+			l.after(delay, func() {
+				fmts := mygo.Clipboard.Formats()
+				files, ferr := mygo.Clipboard.ReadFiles()
+				text := mygo.Clipboard.ReadText()
+				var directErr error
+				var directLen int
+				if d, err := mygo.Clipboard.Read(transfer.PNG); err != nil {
+					directErr = err
+				} else if b, err := d.Read(transfer.PNG); err != nil {
+					directErr = err
+				} else {
+					directLen = len(b)
+				}
+				image := mygo.Clipboard.ReadImage()
+				logf("debug clipboard after %s formats=%v files=%d filesErr=%v text=%d directPNG=%d directErr=%v image=%d", delay, fmts, len(files), ferr, len(text), directLen, directErr, len(image))
+			})
+		}
+	}
 	if !primed || !cacheFresh || missingIcons {
 		l.reloadApps(false)
 	}

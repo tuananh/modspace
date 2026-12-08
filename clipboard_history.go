@@ -2,6 +2,7 @@ package main
 
 import (
 	"bytes"
+	"context"
 	"crypto/sha1"
 	"encoding/hex"
 	"encoding/json"
@@ -10,6 +11,7 @@ import (
 	_ "image/png"
 	"net/url"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"regexp"
 	"strings"
@@ -395,10 +397,37 @@ func (l *launcher) loadClips() {
 	l.clips = loadClipHistory()
 }
 
-// readClipboardPNG reads the PNG representation directly first. GDK's
-// texture conversion can refuse some external owners, notably Firefox,
-// even while the clipboard advertises image/png.
+// offersPNG reports whether the clipboard advertises a PNG representation.
+// Formats is cheap and does not read the selection, so this avoids starting a
+// blocking GDK image read for ordinary text copies.
+func offersPNG() bool {
+	for _, f := range mygo.Clipboard.Formats() {
+		if f == transfer.PNG || string(f) == "image/png" {
+			return true
+		}
+	}
+	return false
+}
+
+// readClipboardPNG reads a PNG from the X11 clipboard with xclip where it is
+// available. GDK's texture/stream read can hang for some owners, notably
+// Firefox; xclip reads the same image/png target directly instead.
 func readClipboardPNG() []byte {
+	if !offersPNG() {
+		return nil
+	}
+	if os.Getenv("DISPLAY") != "" {
+		// On X11 xclip reads the image target directly. Do not fall back
+		// to GDK here: its stream read can hang for Firefox's clipboard.
+		png := readPNGWithXclip()
+		if len(png) > 0 {
+			if _, _, err := image.DecodeConfig(bytes.NewReader(png)); err == nil {
+				return png
+			}
+		}
+		return nil
+	}
+	// Wayland and other platforms: use MyGo's native image reader.
 	if data, err := mygo.Clipboard.Read(transfer.PNG); err == nil {
 		if png, err := data.Read(transfer.PNG); err == nil && len(png) > 0 {
 			if _, _, err := image.DecodeConfig(bytes.NewReader(png)); err == nil {
@@ -412,6 +441,23 @@ func readClipboardPNG() []byte {
 		}
 	}
 	return nil
+}
+
+func readPNGWithXclip() []byte {
+	if os.Getenv("DISPLAY") == "" {
+		return nil
+	}
+	path, err := exec.LookPath("xclip")
+	if err != nil {
+		return nil
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+	defer cancel()
+	out, err := exec.CommandContext(ctx, path, "-selection", "clipboard", "-t", "image/png", "-o").Output()
+	if err != nil || len(out) == 0 {
+		return nil
+	}
+	return out
 }
 
 // clipboardChanged coalesces the clipboard's several notifications into
