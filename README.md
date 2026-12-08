@@ -32,7 +32,7 @@ system commands, copy what you need, and get back to work.
 Requirements: Linux, GTK 4.14 or newer.
 
 ```sh
-git clone https://github.com/tuananh/cue.git modspace
+git clone https://github.com/tuananh/modspace.git modspace
 cd modspace
 make install
 ```
