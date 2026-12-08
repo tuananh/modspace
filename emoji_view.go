@@ -275,7 +275,7 @@ func (l *launcher) emojiContent() {
 							l.emojiCell(item, pinnedSet[item.Char])
 						}
 						for i := end - start; i < emojiColumns; i++ {
-							ui.Spacer().Style(s.Width(m.v(80)), s.Height(m.v(80)))
+							ui.Spacer().Style(s.Width(m.rowIcon*2), s.Height(m.rowIcon*2))
 						}
 					})
 				}
@@ -310,7 +310,7 @@ func (l *launcher) emojiContent() {
 func (l *launcher) emojiCell(item emojiItem, pinned bool) {
 	m := l.metrics
 	cell := ui.Box().Style(
-		s.Width(m.v(80)), s.Height(m.v(80)), s.Radius(m.v(15)),
+		s.Width(m.rowIcon*2), s.Height(m.rowIcon*2), s.Radius(m.v(12)),
 		s.Align(s.Center), s.Justify(s.Center),
 		s.Background(s.Transparent), s.Hover(s.Background(colors.controlFill)),
 		s.Cursor(s.CursorPointer),
@@ -331,11 +331,11 @@ func (l *launcher) emojiCell(item emojiItem, pinned bool) {
 			l.emojiChosen.Set(item.Char)
 			l.copyChosenEmoji()
 		}).Children(func() {
-		ui.Text(item.Char).Style(s.FontSize(m.v(34)), s.SingleLine(true))
+		ui.Text(item.Char).Style(s.FontSize(m.rowIcon), s.SingleLine(true))
 		if pinned {
 			ui.Box().Style(
-				s.Position(s.Absolute), s.Top(m.v(7)), s.Right(m.v(7)),
-				s.Width(m.v(7)), s.Height(m.v(7)), s.Radius(m.v(4)),
+				s.Position(s.Absolute), s.Top(m.v(6)), s.Right(m.v(6)),
+				s.Width(m.v(6)), s.Height(m.v(6)), s.Radius(m.v(3)),
 				s.Background(colors.accent),
 			)
 		}
