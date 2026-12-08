@@ -288,7 +288,7 @@ func (l *launcher) emojiCell(item emojiItem, pinned bool) {
 			s.BorderWidth(m.v(1.5)), s.BorderColor(colors.accent),
 		),
 		s.When(pinned, s.BorderWidth(m.v(1)), s.BorderColor(colors.accent)),
-	).Role(ui.RoleButton).Label(item.Name).OnClick(func() {
+	).Role(ui.RoleButton).Label(item.Name).Tooltip(item.Name).OnClick(func() {
 		l.emojiChosen.Set(item.Char)
 		l.copyChosenEmoji()
 	}).Children(func() {
