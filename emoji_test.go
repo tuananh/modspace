@@ -79,8 +79,8 @@ func TestEmojiView(t *testing.T) {
 	l, _, tt := testLauncher(t)
 	l.openEmoji()
 	tt.Frame()
-	if !tt.HasText("Pinned") || !tt.HasText("Smileys") || !tt.HasText("All") {
-		t.Fatalf("emoji categories: %v", tt.Texts())
+	if !tt.HasText("All") || !tt.HasText("grinning face") {
+		t.Fatalf("emoji view: %v", tt.Texts())
 	}
 	if !tt.HasText("grinning face") {
 		t.Fatalf("emoji grid did not render: %v", tt.Texts())

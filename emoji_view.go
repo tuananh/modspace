@@ -89,14 +89,6 @@ func (l *launcher) landEmoji() {
 	}
 }
 
-func (l *launcher) setEmojiCategory(id string) {
-	l.emojiCategory.Set(normalizeEmojiCategory(id))
-	l.emojiChosen.Set("")
-	l.landEmoji()
-	l.scroll.ScrollTo(0, 0)
-	l.input.Focus()
-}
-
 func (l *launcher) moveEmoji(dx, dy int) {
 	flat := l.emojiFlat()
 	if len(flat) == 0 {
@@ -186,7 +178,45 @@ func (l *launcher) emojiActionMenu() []menuItem {
 	}
 }
 
-// emojiContent draws the category bar, pinned row and responsive grid.
+// emojiCategorySelect is the category dropdown beside the search field.
+func (l *launcher) emojiCategorySelect() {
+	m := l.metrics
+	sel := ui.SelectBase(l.emojiCategory)
+	sel.Trigger.Label("Emoji category").Style(
+		s.Width(m.v(132)), s.Height(m.v(26)),
+		s.Padding(0, m.v(9)), s.Radius(m.v(13)),
+		s.Direction(s.Horizontal), s.Align(s.Center), s.Gap(m.v(5)),
+		s.Background(colors.controlFill),
+		s.Hover(s.Background(colors.controlHover)),
+		s.Cursor(s.CursorPointer), s.NoShrink(true),
+	).Children(func() {
+		ui.Text(func() string { return emojiCategoryLabel(l.emojiCategory.Get()) }).
+			Style(s.Grow(1), s.SingleLine(true), s.FontSize(m.v(12)), s.FontWeight(s.Medium), s.TextColor(colors.textSecondary))
+		ui.Icon(glyphChevronDown).Style(s.Width(m.v(13)), s.Height(m.v(13)), s.TextColor(colors.textTertiary))
+	})
+	sel.Popup(func(panel ui.Element) {
+		panel.Style(
+			s.Background(colors.menu), s.Padding(m.v(6)), s.Radius(m.v(12)),
+			s.BorderWidth(m.v(1)), s.BorderColor(colors.menuBorder),
+			s.Shadow(s.BoxShadow{Y: m.v(8), Blur: m.v(24), Color: colors.shadow}),
+		)
+		for _, cat := range emojiCategories {
+			item := sel.Item(cat.id).Label(cat.label).Style(
+				s.Height(m.v(30)), s.Width(s.Fill), s.Padding(0, m.v(8)), s.Radius(m.v(7)),
+				s.Direction(s.Horizontal), s.Align(s.Center), s.Gap(m.v(8)),
+				s.Hover(s.Background(colors.controlFill)),
+			)
+			item.Children(func() {
+				ui.Text(cat.label).Style(s.Grow(1), s.SingleLine(true), s.FontSize(m.v(12.5)), s.TextColor(colors.textPrimary))
+				if l.emojiCategory.Peek() == cat.id {
+					ui.Icon(glyphCheck).Style(s.Width(m.v(14)), s.Height(m.v(14)), s.TextColor(colors.success))
+				}
+			})
+		}
+	})
+}
+
+// emojiContent draws the pinned row and responsive grid.
 func (l *launcher) emojiContent() {
 	m := l.metrics
 	ui.Dynamic(func() {
@@ -199,33 +229,8 @@ func (l *launcher) emojiContent() {
 		category := normalizeEmojiCategory(l.emojiCategory.Get())
 		filtering := strings.TrimSpace(l.query.Get()) != ""
 
-		chip := func(id, label string) {
-			active := category == id
-			bg := colors.controlFill
-			ink := colors.textSecondary
-			if active {
-				bg = colors.primary
-				ink = colors.onPrimary
-			}
-			ui.Row().Style(
-				s.Height(m.v(27)), s.Padding(0, m.v(11)), s.Radius(m.v(13)),
-				s.Background(bg), s.Hover(s.Background(colors.controlHover)),
-				s.Align(s.Center), s.Justify(s.Center), s.Cursor(s.CursorPointer),
-			).OnClick(func() { l.setEmojiCategory(id) }).Children(func() {
-				ui.Text(label).Style(s.FontSize(m.v(12)), s.FontWeight(s.Medium), s.TextColor(ink), s.SingleLine(true))
-			})
-		}
-
 		ui.Column().Style(s.Width(s.Fill), s.Gap(m.v(4))).Children(func() {
 			ui.Spacer().Style(s.Height(m.headerTop + m.headerHeight - m.v(18)))
-			ui.Row().Style(
-				s.Padding(0, m.v(8)), s.Gap(m.v(6)),
-				s.Direction(s.Horizontal), s.Wrap(true),
-			).Children(func() {
-				for _, cat := range emojiCategories {
-					chip(cat.id, cat.label)
-				}
-			})
 			ui.Row().Style(
 				s.Padding(m.v(7), m.v(8)), s.Align(s.Center), s.Gap(m.v(8)),
 			).Children(func() {

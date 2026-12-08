@@ -176,7 +176,7 @@ are in [`emoji/`](emoji/). Skin-tone variants are intentionally omitted for
 now.
 
 <p align="center">
-  <img src="docs/emoji.png" width="60%" alt="Emoji picker with pinned emoji and category filters" />
+  <img src="docs/emoji.png" width="60%" alt="Emoji picker with pinned emoji and category dropdown" />
 </p>
 
 ## Startup and cache

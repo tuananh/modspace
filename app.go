@@ -230,6 +230,18 @@ func (l *launcher) view() {
 		}
 		l.land()
 	}, func(a, b string) bool { return a == b })
+
+	ui.WatchFunc(l.emojiCategory.Get, func(cat, prev string) {
+		if cat == prev || !l.emojiOpen.Peek() {
+			return
+		}
+		l.emojiChosen.Set("")
+		l.landEmoji()
+		if l.scroll != nil {
+			l.scroll.ScrollTo(0, 0)
+		}
+		l.input.Focus()
+	}, func(a, b string) bool { return a == b })
 	ui.WatchFunc(l.sections.Get, func(secs, _ []launcherSection) {
 		flat := flatten(secs)
 		if len(flat) == 0 {
@@ -405,6 +417,10 @@ func (l *launcher) headerBar() {
 				ui.Text("Quick Web").Style(s.FontSize(l.metrics.v(12.5)), s.FontWeight(s.Medium), s.TextColor(colors.textSecondary))
 				ui.Icon(glyphArrowRight).Style(s.Width(l.metrics.v(14)), s.Height(l.metrics.v(14)), s.TextColor(colors.textTertiary))
 			})
+			l.keyCap("esc")
+		})
+		ui.Show(func() bool { return l.emojiOpen.Get() }, func() {
+			l.emojiCategorySelect()
 			l.keyCap("esc")
 		})
 	})
