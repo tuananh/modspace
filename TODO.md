@@ -88,7 +88,8 @@ back on the clipboard with one selection.
       group and subgroup.
 - [x] Search names and keywords, with exact keyword and name-prefix
       matches ranked first.
-- [x] Render results in an eight-column grid at 100% scale.
+- [x] Render results in a responsive grid that fills the palette width at 100%
+      scale.
 - [x] Show the current emoji's name on selection.
 - [x] `Enter` copies the emoji to the clipboard and hides the palette.
 - [ ] Keep the last 24 used emoji in a **Recent** row.

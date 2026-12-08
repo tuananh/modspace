@@ -39,7 +39,7 @@ var emojiCategories = []struct {
 }
 
 const (
-	emojiColumns     = 8
+	emojiColumns     = 12
 	emojiRenderLimit = 240
 	emojiQueryLimit  = 80
 )

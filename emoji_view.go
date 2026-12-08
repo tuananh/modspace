@@ -111,7 +111,8 @@ func (l *launcher) moveEmoji(dx, dy int) {
 	if dx != 0 {
 		idx += dx
 	} else {
-		idx += dy * emojiColumns
+		cols, _ := l.emojiGrid()
+		idx += dy * cols
 	}
 	idx = max(0, min(idx, len(flat)-1))
 	item := flat[idx]
@@ -265,17 +266,18 @@ func (l *launcher) emojiContent() {
 
 		ui.Column().Style(s.Width(s.Fill), s.Gap(m.v(4))).Children(func() {
 			ui.Spacer().Style(s.Height(m.headerTop + m.headerHeight - m.v(8)))
+			cols, cellSize := l.emojiGrid()
 			grid := func(items []emojiItem) {
-				for start := 0; start < len(items); start += emojiColumns {
-					end := min(start+emojiColumns, len(items))
+				for start := 0; start < len(items); start += cols {
+					end := min(start+cols, len(items))
 					ui.Row().Style(
 						s.Direction(s.Horizontal), s.Gap(m.v(4)),
 					).Children(func() {
 						for _, item := range items[start:end] {
-							l.emojiCell(item, pinnedSet[item.Char])
+							l.emojiCell(item, pinnedSet[item.Char], cellSize)
 						}
-						for i := end - start; i < emojiColumns; i++ {
-							ui.Spacer().Style(s.Width(m.rowIcon*2), s.Height(m.rowIcon*2))
+						for i := end - start; i < cols; i++ {
+							ui.Spacer().Style(s.Width(cellSize), s.Height(cellSize))
 						}
 					})
 				}
@@ -307,10 +309,20 @@ func (l *launcher) emojiContent() {
 	})
 }
 
-func (l *launcher) emojiCell(item emojiItem, pinned bool) {
+// emojiGrid fills the palette width with twelve columns; the glyph inside
+// keeps the application icon's size.
+func (l *launcher) emojiGrid() (int, float32) {
+	m := l.metrics
+	gap := m.v(4)
+	available := m.panelW - 2*m.listPadX - m.v(7)
+	cell := (available - float32(emojiColumns-1)*gap) / float32(emojiColumns)
+	return emojiColumns, cell
+}
+
+func (l *launcher) emojiCell(item emojiItem, pinned bool, size float32) {
 	m := l.metrics
 	cell := ui.Box().Style(
-		s.Width(m.rowIcon*2), s.Height(m.rowIcon*2), s.Radius(m.v(12)),
+		s.Width(size), s.Height(size), s.Radius(m.v(12)),
 		s.Align(s.Center), s.Justify(s.Center),
 		s.Background(s.Transparent), s.Hover(s.Background(colors.controlFill)),
 		s.Cursor(s.CursorPointer),

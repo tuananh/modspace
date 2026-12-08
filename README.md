@@ -170,8 +170,8 @@ application search.
 
 Select an emoji and press `Ctrl+Shift+F`, or use **Actions → Pin Emoji**, to
 keep it in the Pinned section above the grid. Pins are saved in the
-`pinnedEmoji` config list. The default grid is eight columns and is paged
-while browsing.
+`pinnedEmoji` config list. The grid fills the palette width with twelve columns and is paged while
+browsing.
 
 The emoji table is embedded from Unicode 16.0 `emoji-test.txt` and CLDR
 English annotations; no network access is needed. The data and its license
