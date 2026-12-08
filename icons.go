@@ -75,7 +75,7 @@ func (l *launcher) iconTile(g *ui.SVG, t tint, size float32) ui.Element {
 		s.Radius(size*l.metrics.iconRadiusRatio),
 		ui.GradientFill(ui.LinearGradient{From: t.top, To: t.bottom, Angle: 180}),
 		s.Align(s.Center), s.Justify(s.Center),
-		s.BorderWidth(1), s.BorderColor(s.RGBA(255, 255, 255, 0.22)),
+		s.BorderWidth(1), s.BorderColor(colors.tileBorder),
 	).Children(func() {
 		ui.Icon(g).Style(s.Width(glyphSize), s.Height(glyphSize), s.TextColor(colors.white))
 	})
@@ -105,7 +105,7 @@ func (l *launcher) appIcon(e entry) ui.Element {
 		s.Radius(size*l.metrics.iconRadiusRatio),
 		ui.GradientFill(ui.LinearGradient{From: tintSlate.top, To: tintSlate.bottom, Angle: 180}),
 		s.Align(s.Center), s.Justify(s.Center),
-		s.BorderWidth(1), s.BorderColor(s.RGBA(255, 255, 255, 0.18)),
+		s.BorderWidth(1), s.BorderColor(colors.tileBorder),
 	).Children(func() {
 		ui.Text(letter).Style(s.FontSize(size*0.42), s.FontWeight(s.Semibold), s.TextColor(colors.white))
 	})

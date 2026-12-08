@@ -130,6 +130,16 @@ func (l *launcher) settingsView() {
 				})
 			})
 
+			settingsCard(m, "Theme", func() {
+				for _, th := range themeCatalog {
+					l.themeRow(m, th)
+				}
+				ui.Text("Themes are JSON. Add your own in ~/.config/cue/themes.").
+					Style(s.FontSize(m.v(11)), s.TextColor(colors.textTertiary))
+				ui.Text("Cue restarts to apply a theme.").
+					Style(s.FontSize(m.v(11)), s.TextColor(colors.textTertiary))
+			})
+
 			settingsCard(m, "Applications", func() {
 				ui.Row().Style(s.Align(s.Center), s.Gap(m.v(12))).Children(func() {
 					ui.Column().Style(s.Grow(1), s.Gap(m.v(3))).Children(func() {
@@ -165,7 +175,7 @@ func (l *launcher) settingsView() {
 			})
 
 			ui.Text(func() string { return status.Get() }).
-				Style(s.FontSize(m.v(12)), s.TextColor(s.Hex("#FF9A9A")), s.MinHeight(m.v(16)))
+				Style(s.FontSize(m.v(12)), s.TextColor(colors.danger), s.MinHeight(m.v(16)))
 			ui.Text("Shortcuts use Ctrl on Linux. Escape closes Preferences.").
 				Style(s.FontSize(m.v(11.5)), s.TextColor(colors.textTertiary))
 		})
@@ -177,8 +187,8 @@ func settingsCard(m paletteMetrics, title string, body func()) {
 	ui.Column().Style(
 		s.Width(s.Fill), s.Padding(m.v(12)), s.Gap(m.v(10)),
 		s.Radius(m.v(12)),
-		s.Background(s.RGBA(255, 255, 255, 0.04)),
-		s.BorderWidth(m.v(1)), s.BorderColor(s.RGBA(255, 255, 255, 0.08)),
+		s.Background(colors.rowHover),
+		s.BorderWidth(m.v(1)), s.BorderColor(colors.borderSoft),
 	).Children(func() {
 		ui.Text(title).Style(s.FontSize(m.v(11)), s.FontWeight(s.Medium), s.TextColor(colors.textTertiary))
 		body()
@@ -202,14 +212,53 @@ func settingsRow(m paletteMetrics, title, hint string, control func()) {
 func settingsButton(m paletteMetrics, label string, fn func()) ui.Element {
 	row := ui.Row().Style(
 		s.Height(m.v(30)), s.Padding(0, m.v(12)), s.Radius(m.v(7)),
-		s.Background(s.RGBA(255, 255, 255, 0.08)),
-		s.Hover(s.Background(s.RGBA(255, 255, 255, 0.14))),
+		s.Background(colors.controlFill),
+		s.Hover(s.Background(colors.controlHover)),
 		s.Align(s.Center), s.Justify(s.Center), s.Cursor(s.CursorPointer),
 	).OnClick(fn)
 	row.Children(func() {
 		ui.Text(label).Style(s.FontSize(m.v(12.5)), s.FontWeight(s.Medium), s.TextColor(colors.textPrimary))
 	})
 	return row
+}
+
+// themeRow is one selectable theme in Preferences.
+func (l *launcher) themeRow(m paletteMetrics, th theme) {
+	selected := th.ID == activeTheme.ID
+	attrs := []s.Attr{
+		s.Height(m.v(30)), s.Width(s.Fill), s.Padding(0, m.v(6)), s.Radius(m.v(7)),
+		s.Direction(s.Horizontal), s.Align(s.Center), s.Gap(m.v(8)),
+		s.Cursor(s.CursorPointer),
+		s.Hover(s.Background(colors.controlFill)),
+	}
+	if selected {
+		attrs = append(attrs, s.Background(colors.selection))
+	}
+	ui.Row().Style(s.Of(attrs...)).OnClick(func() { l.applyTheme(th.ID) }).Children(func() {
+		for _, swatch := range []s.Color{th.colors.panelTop, th.colors.accent, th.colors.textPrimary} {
+			ui.Box().Style(
+				s.Width(m.v(10)), s.Height(m.v(10)), s.Radius(m.v(3)),
+				s.Background(swatch),
+				s.BorderWidth(1), s.BorderColor(colors.tileBorder),
+			)
+		}
+		ui.Text(th.Name).Style(s.FontSize(m.v(12.5)), s.TextColor(colors.textPrimary), s.Grow(1), s.SingleLine(true))
+		if selected {
+			ui.Icon(glyphCheck).Style(s.Width(m.v(14)), s.Height(m.v(14)), s.TextColor(colors.success))
+		}
+	})
+}
+
+// applyTheme saves a theme and restarts Cue so every style is built again.
+func (l *launcher) applyTheme(id string) {
+	if id == "" || id == activeTheme.ID {
+		return
+	}
+	l.cfg.Theme = id
+	_ = l.cfg.save()
+	if l.relaunch != nil {
+		l.relaunch()
+	}
 }
 
 func parseShortcut(accel string) ui.KeyShortcut {

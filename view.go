@@ -62,15 +62,15 @@ func (l *launcher) aboutOverlay() {
 	m := l.metrics
 	fill := s.Of(s.Position(s.Absolute), s.Top(0), s.Left(0), s.Right(0), s.Bottom(0))
 	ui.Box().Style(fill, s.Align(s.Center), s.Justify(s.Center)).Children(func() {
-		ui.Box().Style(fill, s.Background(s.RGBA(0, 0, 0, 0.32))).OnClick(func() { l.about.Set(false) })
+		ui.Box().Style(fill, s.Background(colors.overlay)).OnClick(func() { l.about.Set(false) })
 		ui.Column().Style(
 			s.Width(m.v(410)),
 			s.Padding(m.v(24)), s.Gap(m.v(12)),
 			s.Radius(m.v(20)),
 			s.Align(s.Center),
-			s.Background(s.RGBA(22, 22, 26, 0.98)),
-			s.BorderWidth(m.v(1)), s.BorderColor(colors.borderSoft),
-			s.Shadow(s.BoxShadow{Y: m.v(16), Blur: m.v(48), Color: s.RGBA(0, 0, 0, 0.45)}),
+			s.Background(colors.card),
+			s.BorderWidth(m.v(1)), s.BorderColor(colors.cardBorder),
+			s.Shadow(s.BoxShadow{Y: m.v(16), Blur: m.v(48), Color: colors.shadow}),
 		).Children(func() {
 			l.iconTile(glyphSearch, tintBlue, m.v(56)).Style(s.AlignSelf(s.Center))
 			ui.Text(appName).Style(s.FontSize(m.v(22)), s.FontWeight(s.Bold), s.TextColor(colors.textPrimary), s.AlignSelf(s.Center))
@@ -84,10 +84,11 @@ func (l *launcher) aboutOverlay() {
 			})
 			ui.Row().Style(
 				s.Height(m.v(32)), s.Padding(0, m.v(18)), s.Radius(m.v(8)),
-				s.Background(colors.white), s.Align(s.Center), s.Justify(s.Center),
+				s.Background(colors.primary), s.Hover(s.Background(colors.primaryHover)),
+				s.Align(s.Center), s.Justify(s.Center),
 				s.Cursor(s.CursorPointer), s.AlignSelf(s.Center),
 			).OnClick(func() { l.about.Set(false) }).Children(func() {
-				ui.Text("Close").Style(s.FontSize(m.v(13)), s.FontWeight(s.Medium), s.TextColor(colors.black))
+				ui.Text("Close").Style(s.FontSize(m.v(13)), s.FontWeight(s.Medium), s.TextColor(colors.onPrimary))
 			})
 		})
 	})
@@ -98,15 +99,15 @@ func (l *launcher) volumeOverlay() {
 	m := l.metrics
 	fill := s.Of(s.Position(s.Absolute), s.Top(0), s.Left(0), s.Right(0), s.Bottom(0))
 	ui.Box().Style(fill, s.Align(s.Center), s.Justify(s.Center)).Children(func() {
-		ui.Box().Style(fill, s.Background(s.RGBA(0, 0, 0, 0.44))).OnClick(l.closeVolumePrompt)
+		ui.Box().Style(fill, s.Background(colors.overlay)).OnClick(l.closeVolumePrompt)
 		ui.Column().Style(
 			s.Width(m.v(360)),
 			s.Padding(m.v(22)), s.Gap(m.v(11)),
 			s.Radius(m.v(20)),
 			s.Align(s.Center),
-			s.Background(s.RGBA(24, 24, 28, 0.98)),
-			s.BorderWidth(m.v(1)), s.BorderColor(colors.borderSoft),
-			s.Shadow(s.BoxShadow{Y: m.v(16), Blur: m.v(48), Color: s.RGBA(0, 0, 0, 0.45)}),
+			s.Background(colors.card),
+			s.BorderWidth(m.v(1)), s.BorderColor(colors.cardBorder),
+			s.Shadow(s.BoxShadow{Y: m.v(16), Blur: m.v(48), Color: colors.shadow}),
 		).Children(func() {
 			l.iconTile(glyphVolume, tintSky, m.v(46)).Style(s.AlignSelf(s.Center))
 			ui.Text("Set Volume").Style(
@@ -125,7 +126,7 @@ func (l *launcher) volumeOverlay() {
 					s.Width(m.v(140)), s.Height(m.v(38)),
 					s.Padding(0, m.v(12)), s.Radius(m.v(9)),
 					s.AlignSelf(s.Center),
-					s.Background(s.RGBA(255, 255, 255, 0.08)),
+					s.Background(colors.controlFill),
 					s.BorderWidth(m.v(1)), s.BorderColor(colors.borderSoft),
 					s.FontSize(m.v(16)), s.TextColor(colors.textPrimary),
 					s.TextAlign(s.Center),
@@ -147,15 +148,15 @@ func (l *launcher) confirmOverlay() {
 	}
 	fill := s.Of(s.Position(s.Absolute), s.Top(0), s.Left(0), s.Right(0), s.Bottom(0))
 	ui.Box().Style(fill, s.Align(s.Center), s.Justify(s.Center)).Children(func() {
-		ui.Box().Style(fill, s.Background(s.RGBA(0, 0, 0, 0.44))).OnClick(l.cancelPending)
+		ui.Box().Style(fill, s.Background(colors.overlay)).OnClick(l.cancelPending)
 		ui.Column().Style(
 			s.Width(m.v(392)),
 			s.Padding(m.v(22)), s.Gap(m.v(11)),
 			s.Radius(m.v(20)),
 			s.Align(s.Center),
-			s.Background(s.RGBA(24, 24, 28, 0.98)),
-			s.BorderWidth(m.v(1)), s.BorderColor(colors.borderSoft),
-			s.Shadow(s.BoxShadow{Y: m.v(16), Blur: m.v(48), Color: s.RGBA(0, 0, 0, 0.45)}),
+			s.Background(colors.card),
+			s.BorderWidth(m.v(1)), s.BorderColor(colors.cardBorder),
+			s.Shadow(s.BoxShadow{Y: m.v(16), Blur: m.v(48), Color: colors.shadow}),
 		).Children(func() {
 			l.iconTile(req.glyph, req.tint, m.v(46)).Style(s.AlignSelf(s.Center))
 			ui.Text(req.title).Style(
@@ -178,12 +179,12 @@ func (l *launcher) confirmOverlay() {
 // confirmButton draws one button of a confirmation card.
 func (l *launcher) confirmButton(label string, primary, destructive bool, fn func()) ui.Element {
 	m := l.metrics
-	bg, hover, ink := s.RGBA(255, 255, 255, 0.10), s.RGBA(255, 255, 255, 0.16), colors.textPrimary
+	bg, hover, ink := colors.controlFill, colors.controlHover, colors.textPrimary
 	if primary {
-		bg, hover, ink = colors.white, s.RGBA(235, 235, 240, 1), colors.black
+		bg, hover, ink = colors.primary, colors.primaryHover, colors.onPrimary
 	}
 	if destructive {
-		bg, hover, ink = s.Hex("#e5484d"), s.Hex("#c93b3f"), colors.white
+		bg, hover, ink = colors.danger, colors.dangerHover, colors.white
 	}
 	row := ui.Row().Style(
 		s.Height(m.v(32)), s.Padding(0, m.v(16)), s.Radius(m.v(8)),
@@ -213,15 +214,15 @@ func (l *launcher) toastOverlay() {
 			ui.Row().Style(
 				s.Height(m.v(34)), s.Padding(0, m.v(14)), s.Radius(m.v(17)),
 				s.Direction(s.Horizontal), s.Align(s.Center), s.Gap(m.v(8)),
-				s.Background(s.RGBA(30, 30, 34, 0.98)),
-				s.BorderWidth(m.v(1)), s.BorderColor(colors.borderSoft),
-				s.Shadow(s.BoxShadow{Y: m.v(6), Blur: m.v(18), Color: s.RGBA(0, 0, 0, 0.35)}),
+				s.Background(colors.menu),
+				s.BorderWidth(m.v(1)), s.BorderColor(colors.menuBorder),
+				s.Shadow(s.BoxShadow{Y: m.v(6), Blur: m.v(18), Color: colors.shadow}),
 			).Children(func() {
 				switch t.tone {
 				case toastSuccess:
-					ui.Icon(glyphCheck).Style(s.Width(m.v(14)), s.Height(m.v(14)), s.TextColor(s.Hex("#4ADE80")))
+					ui.Icon(glyphCheck).Style(s.Width(m.v(14)), s.Height(m.v(14)), s.TextColor(colors.success))
 				case toastError:
-					ui.Icon(glyphClose).Style(s.Width(m.v(14)), s.Height(m.v(14)), s.TextColor(s.Hex("#FF7A7A")))
+					ui.Icon(glyphClose).Style(s.Width(m.v(14)), s.Height(m.v(14)), s.TextColor(colors.danger))
 				default:
 					ui.Icon(glyphInfo).Style(s.Width(m.v(14)), s.Height(m.v(14)), s.TextColor(colors.textSecondary))
 				}

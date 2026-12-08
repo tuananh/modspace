@@ -7,11 +7,11 @@
 
 ![Cue's command palette](docs/hero.jpg)
 
-Cue is a fast Linux application launcher: one borderless dark palette,
+Cue is a fast Linux application launcher: one borderless palette,
 summoned from anywhere, that finds installed applications and the system
 commands Cue knows. Its look: a 750 × 475 palette at 100%, 26-point
-corners, white ink at fixed alphas, a floating header and footer, and glass
-controls, on a solid charcoal surface.
+corners, a gradient and ink from its JSON theme, a floating header and
+footer, and glass controls on a solid surface.
 
 It is written from scratch in Go. There is no Electron, no JavaScript and
 no webview: MyGo draws the whole interface on the GPU, and Cue starts in
@@ -35,9 +35,12 @@ well under a second.
 - **Keyboard first**: arrow keys, `↵`, `Esc`, `Ctrl+K`, `Ctrl+P`,
   `Ctrl+Shift+F`, `Ctrl+R` and `Ctrl+Q`. Cue dismisses when you click
   another window or press `Esc`; a focus change alone does not close it.
-- **No backdrop capture**: the surface is a deep charcoal gradient, so the
-  palette looks the same over any application and needs no compositor or
-  screenshot permission.
+- **JSON themes**: Cue Dark, Catppuccin Mocha, Catppuccin Latte and Monokai
+  are built in, and custom themes load from `~/.config/cue/themes/`.
+  Switch them in Preferences.
+- **No backdrop capture**: the surface is a solid gradient from the selected
+  theme, so the palette looks the same over any application and needs no
+  compositor or screenshot permission.
 - **Native desktop integration**: a global shortcut, a panel above every
   window and out of the taskbar, open-at-login through XDG autostart, and a
   tray icon where a notification-area host exists. The palette remembers
@@ -158,7 +161,8 @@ while Cue is not running.
   "usage": {
     "app:/usr/share/applications/firefox.desktop": { "count": 4, "last": 1796650872 }
   },
-  "scale": 1.5,
+  "scale": 1,
+  "theme": "monokai",
   "seeded": true
 }
 ```
@@ -166,6 +170,7 @@ while Cue is not running.
 - `shortcut` is an accelerator such as `Super+Space` or `Ctrl+Alt+K`.
 - `favorites` are entry IDs: `app:<desktop file>` or `cmd:<command>`.
 - `scale` enlarges the palette (`1`, or absent, is 100%; `1.25` is 125%).
+- `theme` is the id of the selected theme (`cue` by default).
 - `seeded` records that the first run suggested favorites, so removing
   them all does not bring them back.
 - `windowX`, `windowY` and `windowSet` store the palette's last position.
@@ -176,14 +181,15 @@ usage, and quit Cue.
 ## How the look is made
 
 The design tokens are: a 750 × 475 panel at 100%, a 26-point continuous
-corner, `26`-point row icons, `md` insets, a `10`-point row corner, and a
-white alpha ramp (`0.10` selection, `0.055` hover, `0.60`
-secondary text, `0.40` tertiary). The palette is 100% by default on every
-display; set `"scale": 1.25` (or another factor) in the config to make it
-larger.
+corner, `26`-point row icons, `md` insets, and a `10`-point row corner. The
+palette is 100% by default on every display; set `"scale": 1.25` (or
+another factor) in the config to make it larger.
 
-The surface is one vertical charcoal gradient (`#26262c` to `#141417`) with
-a hairline rim, clipped to the same 26-point corner as the rows and bars.
+The surface is a vertical gradient from the selected theme, with its ink,
+selection, borders and button colors from the same JSON. Cue Dark uses
+`#26262c` to `#141417`; Catppuccin, Monokai and custom themes supply their
+own. The window is clipped to the same 26-point corner as the rows and
+bars.
 There is no desktop capture, blur or screenshot permission in the drawing
 path. On X11 the frameless window itself is cut to that rounded rectangle
 with the Shape extension, so the desktop shows through the corners even
@@ -194,6 +200,49 @@ The panel itself is a MyGo [panel window](https://mygo.run/docs/launchers):
 borderless, out of the taskbar, above other windows, and hidden rather than
 destroyed when it closes. Preferences is an in-palette screen rather than
 a second window.
+
+## Themes
+
+Cue ships with four JSON themes:
+
+| Theme | Id |
+| --- | --- |
+| Cue Dark | `cue` |
+| Catppuccin Mocha | `catppuccin-mocha` |
+| Catppuccin Latte | `catppuccin-latte` |
+| Monokai | `monokai` |
+
+Choose one in **Preferences → Theme**. Cue restarts once so every style is
+built from the new palette. The selection is saved as `"theme"` in the
+config.
+
+Custom themes are JSON files in `~/.config/cue/themes/`. Each theme needs an
+`id` and a `name`; the other fields are optional, and any field left out
+falls back to Cue Dark. Color values accept `#rgb`, `#rgba`, `#rrggbb` and
+`#rrggbbaa`:
+
+```json
+{
+  "id": "midnight",
+  "name": "Midnight",
+  "dark": true,
+  "panelTop": "#1b1b22",
+  "panelBottom": "#0f0f12",
+  "textPrimary": "#f5f5f7",
+  "textSecondary": "#f5f5f799",
+  "textTertiary": "#f5f5f766",
+  "accent": "#66c7ff",
+  "selection": "#66c7ff26",
+  "primary": "#66c7ff",
+  "primaryHover": "#8fd8ff",
+  "onPrimary": "#0f0f12"
+}
+```
+
+The full schema is visible in the files under [`themes/`](themes/). New
+custom files appear after Cue restarts. A dark theme sets the app's system
+appearance preference to dark; a light theme such as Catppuccin Latte sets
+it to light.
 
 ## A closer look
 
@@ -207,6 +256,10 @@ a second window.
 </p>
 <p align="center">
   <img src="docs/confirm.png" width="49%" alt="Confirmation before shutting down" />
+</p>
+<p align="center">
+  <img src="docs/monokai.png" width="49%" alt="The Monokai theme" />
+  <img src="docs/catppuccin-latte.png" width="49%" alt="The Catppuccin Latte theme" />
 </p>
 
 ## Scope

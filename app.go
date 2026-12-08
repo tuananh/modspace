@@ -135,6 +135,7 @@ type launcher struct {
 	notify         func(title, body string)
 	after          func(time.Duration, func())
 	onHide         func()
+	relaunch       func()
 }
 
 func newLauncher(cfg *config, m paletteMetrics, lk *look, d mygo.Display) *launcher {
@@ -166,6 +167,7 @@ func newLauncher(cfg *config, m paletteMetrics, lk *look, d mygo.Display) *launc
 		openAtLogin:    mygo.App.OpenAtLogin,
 		setOpenAtLogin: mygo.App.SetOpenAtLogin,
 		after:          func(d time.Duration, fn func()) { time.AfterFunc(d, fn) },
+		relaunch:       func() { mygo.App.Relaunch() },
 	}
 	l.displayScale = d.ScaleFactor
 	l.systemPoweroff = l.powerOff
@@ -271,12 +273,12 @@ func (l *launcher) paletteContent() {
 	ui.Box().Style(
 		s.Position(s.Absolute), s.Top(0), s.Left(0), s.Right(0),
 		s.Height(m.headerTop+m.headerHeight),
-		ui.GradientFill(ui.LinearGradient{Angle: 180, From: s.RGBA(0, 0, 0, 0.34), To: s.Transparent}),
+		ui.GradientFill(ui.LinearGradient{Angle: 180, From: colors.scrim, To: s.Transparent}),
 	)
 	ui.Box().Style(
 		s.Position(s.Absolute), s.Left(0), s.Right(0), s.Bottom(0),
 		s.Height(m.footerHeight+m.footerInset*2),
-		ui.GradientFill(ui.LinearGradient{Angle: 0, From: s.RGBA(0, 0, 0, 0.38), To: s.Transparent}),
+		ui.GradientFill(ui.LinearGradient{Angle: 0, From: colors.scrim, To: s.Transparent}),
 	)
 	l.headerBar()
 	l.footerBar()
@@ -296,8 +298,8 @@ func (l *launcher) headerBar() {
 			ui.Row().Style(
 				s.Height(l.metrics.v(26)), s.Padding(0, l.metrics.v(10)), s.Radius(l.metrics.v(13)),
 				s.Direction(s.Horizontal), s.Align(s.Center), s.Gap(l.metrics.v(6)),
-				s.Background(s.RGBA(255, 255, 255, 0.08)),
-				s.Hover(s.Background(s.RGBA(255, 255, 255, 0.14))),
+				s.Background(colors.controlFill),
+				s.Hover(s.Background(colors.controlHover)),
 				s.Cursor(s.CursorPointer), s.NoShrink(true),
 			).OnClick(func() {
 				q := strings.TrimSpace(l.query.Peek())
@@ -324,7 +326,7 @@ func (l *launcher) footerBar() {
 		ui.Row().Style(
 			s.Width(m.barButton), s.Height(m.barButton), s.Radius(m.barRadius),
 			s.Align(s.Center), s.Justify(s.Center), s.Cursor(s.CursorPointer),
-		).Material(glass.Glass{Tint: s.RGBA(0, 0, 0, 0.34), Interactive: true}).
+		).Material(glass.Glass{Tint: colors.glass, Interactive: true}).
 			Role(ui.RoleButton).Label("Cue menu").Focusable().
 			OnClick(l.openOptions).
 			Children(func() {
@@ -334,12 +336,12 @@ func (l *launcher) footerBar() {
 		ui.Spacer()
 
 		// The action capsule: the primary action and the Actions toggle.
-		ui.Row().Style(l.look.actionGroup).Material(glass.Glass{Tint: s.RGBA(0, 0, 0, 0.30)}).Children(func() {
+		ui.Row().Style(l.look.actionGroup).Material(glass.Glass{Tint: colors.glass}).Children(func() {
 			ui.Row().Style(l.look.barButton, s.Hover(l.look.barHover)).OnClick(l.enter).Children(func() {
 				ui.Text(func() string { return l.primaryLabel() }).Style(l.look.barText)
 				l.keyCap("↵")
 			})
-			ui.Box().Style(s.Width(m.v(1)), s.Height(m.v(16)), s.Background(s.RGBA(255, 255, 255, 0.14)))
+			ui.Box().Style(s.Width(m.v(1)), s.Height(m.v(16)), s.Background(colors.border))
 			ui.Row().Style(l.look.barButton, s.Hover(l.look.barHover)).OnClick(l.toggleActions).Children(func() {
 				ui.Text("Actions").Style(l.look.barText)
 				l.keyCap("Ctrl")

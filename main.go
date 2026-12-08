@@ -1,8 +1,8 @@
-// Cue is a Linux application launcher: one borderless dark palette,
-// summoned from anywhere, that finds installed applications and the system
-// commands Cue knows. It shows a 750×475 panel at 100% on a 26-point
-// corner, a deep charcoal gradient, white ink at fixed alphas, a floating
-// header and footer, and Liquid Glass on the controls that float.
+// Cue is a Linux application launcher: one borderless palette, summoned
+// from anywhere, that finds installed applications and the system commands
+// Cue knows. It shows a 750×475 panel at 100% on a 26-point corner, a
+// gradient and ink from the selected JSON theme, a floating header and
+// footer, and Liquid Glass on the controls that float.
 package main
 
 import (
@@ -16,9 +16,14 @@ func main() {
 		return
 	}
 	cfg := loadConfig(configPath())
+	useTheme(cfg.Theme)
 	mygo.App.SetName(appName)
 	mygo.App.SetActivationPolicy(mygo.ActivationPolicyAccessory)
-	mygo.Theme.SetSource(mygo.ThemeDark)
+	if activeTheme.Dark {
+		mygo.Theme.SetSource(mygo.ThemeDark)
+	} else {
+		mygo.Theme.SetSource(mygo.ThemeLight)
+	}
 	mygo.App.OnWindowAllClosed(func() {}) // the palette is a panel; Cue runs on
 
 	var l *launcher

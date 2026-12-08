@@ -131,35 +131,6 @@ func newPaletteMetrics(m metrics) paletteMetrics {
 	}
 }
 
-// colors is the alpha ramp: white ink at fixed stops over the dark surface. Depth comes from the surface's own gradient; no gray chrome.
-var colors = struct {
-	selection     s.Color
-	rowHover      s.Color
-	menuHover     s.Color
-	controlFill   s.Color
-	border        s.Color
-	borderSoft    s.Color
-	textPrimary   s.Color
-	textSecondary s.Color
-	textTertiary  s.Color
-	iconMuted     s.Color
-	white         s.Color
-	black         s.Color
-}{
-	selection:     s.RGBA(255, 255, 255, 0.10),
-	rowHover:      s.RGBA(255, 255, 255, 0.055),
-	menuHover:     s.RGBA(255, 255, 255, 0.10),
-	controlFill:   s.RGBA(255, 255, 255, 0.10),
-	border:        s.RGBA(255, 255, 255, 0.18),
-	borderSoft:    s.RGBA(255, 255, 255, 0.10),
-	textPrimary:   s.RGBA(255, 255, 255, 1),
-	textSecondary: s.RGBA(255, 255, 255, 0.60),
-	textTertiary:  s.RGBA(255, 255, 255, 0.40),
-	iconMuted:     s.RGBA(255, 255, 255, 0.55),
-	white:         s.RGBA(255, 255, 255, 1),
-	black:         s.RGBA(0, 0, 0, 1),
-}
-
 // look holds the shared style bundles, made once as the window opens.
 type look struct {
 	m paletteMetrics
@@ -205,9 +176,9 @@ func newLook(m paletteMetrics) *look {
 		s.Position(s.Absolute), s.Top(0), s.Left(0),
 		s.Width(m.panelW), s.Height(m.panelH),
 		s.Radius(m.radius),
-		ui.GradientFill(ui.LinearGradient{Angle: 180, From: s.Hex("#26262c"), To: s.Hex("#141417")}),
+		ui.GradientFill(ui.LinearGradient{Angle: 180, From: colors.panelTop, To: colors.panelBottom}),
 		s.BorderWidth(m.v(1)),
-		s.BorderColor(s.RGBA(255, 255, 255, 0.12)),
+		s.BorderColor(colors.panelBorder),
 		s.Overflow(s.Clip),
 	)
 	l.header = s.Of(
@@ -263,18 +234,18 @@ func newLook(m paletteMetrics) *look {
 	l.actionGroup = s.Of(
 		s.Height(m.barButton), s.Radius(m.barRadius), s.Padding(m.v(3)),
 		s.Direction(s.Horizontal), s.Align(s.Center), s.Gap(m.v(2)),
-		s.Shadow(s.BoxShadow{Y: m.v(2), Blur: m.v(10), Color: s.RGBA(0, 0, 0, 0.25)}),
+		s.Shadow(s.BoxShadow{Y: m.v(2), Blur: m.v(10), Color: colors.shadow}),
 	)
 
 	l.menuPanel = s.Of(
 		s.Position(s.Absolute), s.Width(m.menuWidth),
-		s.Background(s.RGBA(30, 30, 34, 0.97)),
+		s.Background(colors.menu),
 		s.Padding(m.menuPad), s.Radius(m.menuRadius),
 		s.Shadow(
-			s.BoxShadow{Y: m.v(12), Blur: m.v(36), Color: s.RGBA(0, 0, 0, 0.5)},
-			s.BoxShadow{Y: m.v(1), Blur: m.v(4), Color: s.RGBA(0, 0, 0, 0.3)},
+			s.BoxShadow{Y: m.v(12), Blur: m.v(36), Color: colors.shadow},
+			s.BoxShadow{Y: m.v(1), Blur: m.v(4), Color: colors.shadow},
 		),
-		s.BorderWidth(m.v(1)), s.BorderColor(colors.borderSoft),
+		s.BorderWidth(m.v(1)), s.BorderColor(colors.menuBorder),
 	)
 	l.menuRow = s.Of(
 		s.Height(m.menuRow), s.Width(s.Fill),
