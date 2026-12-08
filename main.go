@@ -7,11 +7,13 @@ package main
 
 import (
 	"log"
+	"os"
 
 	"github.com/egoist/mygo"
 )
 
 func main() {
+	launchView := parseLaunchView(os.Args[1:])
 	if !mygo.App.RequestSingleInstanceLock() {
 		return
 	}
@@ -28,9 +30,9 @@ func main() {
 	mygo.App.OnWindowAllClosed(func() {}) // the palette is a panel; modspace runs on
 
 	var l *launcher
-	mygo.App.OnSecondInstance(func([]string, string) {
+	mygo.App.OnSecondInstance(func(args []string, _ string) {
 		if l != nil {
-			l.show()
+			l.showView(parseLaunchView(args))
 		}
 	})
 	mygo.App.OnBeforeQuit(func(*mygo.QuitEvent) {
@@ -49,6 +51,7 @@ func main() {
 		m := newMetrics(d, cfg.Scale)
 		pm := newPaletteMetrics(m)
 		l = newLauncher(cfg, pm, newLook(pm), d)
+		l.initialView = launchView
 		l.ready()
 	})
 	if err := mygo.App.Run(); err != nil {

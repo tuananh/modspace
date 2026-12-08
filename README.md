@@ -52,6 +52,26 @@ Open modspace with **Super+Space**. Press `Esc` to hide it.
 Keep modspace running for the shortcut to stay available. Enable
 **Open at Login** in Preferences to start it quietly with your session.
 
+Launch directly into a view:
+
+```sh
+modspace --view emoji
+modspace --view clipboard
+modspace --view settings
+```
+
+`--view` is the only launch syntax; bare positional words are reserved for
+future CLI commands.
+
+For example, bind emoji search in i3:
+
+```i3
+bindsym $mod+period exec --no-startup-id modspace --view emoji
+```
+
+The same command also works while modspace is already running: the second
+process hands the view to the running palette.
+
 | Key | Action |
 | --- | --- |
 | `↑` / `↓` | Move selection |

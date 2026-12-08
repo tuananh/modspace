@@ -126,6 +126,7 @@ type launcher struct {
 	lastClipboardKey string
 	lastClipboardAt  time.Time
 	viewReady        bool
+	initialView      string
 
 	displayScale float64
 	rowEls       map[string]ui.Element
@@ -1590,7 +1591,7 @@ func (l *launcher) ready() {
 	if !mygo.App.WasOpenedAtLogin() {
 		// The first frame is drawn while the window is hidden; show it as
 		// soon as that frame exists instead of waiting on a timer.
-		l.panel.OnReadyToShow(l.show)
+		l.panel.OnReadyToShow(func() { l.showView(l.initialView) })
 	}
 	l.registerShortcut()
 	l.setUpTray()
