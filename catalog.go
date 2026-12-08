@@ -135,6 +135,16 @@ func (l *launcher) commandEntries() []entry {
 	home, _ := os.UserHomeDir()
 	return []entry{
 		{
+			id: "cmd:emoji", kind: kindCommand, name: "Emoji Search", subtitle: "Command",
+			glyph: glyphSmile, tint: tintOrange,
+			keywords: []string{"emoji", "emoticon", "smiley", "reaction", "icon", "picker"},
+			keepOpen: true,
+			run: func() error {
+				l.openEmoji()
+				return nil
+			},
+		},
+		{
 			id: "cmd:terminal", kind: kindCommand, name: "Open Terminal", subtitle: "Command",
 			glyph: glyphTerminal, tint: tintGreen,
 			keywords: []string{"shell", "console", "kitty", "alacritty", "foot", "gnome terminal", "konsole"},

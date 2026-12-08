@@ -44,6 +44,8 @@ well under a second.
   Strong in Preferences.
 - **GPU or CPU rendering**: GPU is the default; a lower-memory CPU renderer
   is available in Preferences.
+- **Emoji picker**: type `:` or run **Emoji Search** to browse a searchable
+  grid by category; pins stay at the top and `Enter` copies the emoji.
 - **No backdrop capture**: the surface is a solid gradient from the selected
   theme, so the palette looks the same over any application and needs no
   compositor or screenshot permission.
@@ -156,6 +158,27 @@ press the chord you want.
 | `Ctrl+↵` | show the selected application's desktop entry in the file manager |
 | `Ctrl+C` | copy the selected name (or path) |
 
+## Emoji
+
+Type `:` in the search field, or run **Emoji Search** from the commands, to
+open the picker. Search names and CLDR keywords, or use the category bar to
+narrow the grid. `Enter` or a click copies the selected emoji and closes the
+palette.
+
+Select an emoji and press `Ctrl+Shift+F`, or use **Actions → Pin Emoji**, to
+keep it in the Pinned section above the grid. Pins are saved in the
+`pinnedEmoji` config list. The default grid is eight columns and is paged
+while browsing.
+
+The emoji table is embedded from Unicode 16.0 `emoji-test.txt` and CLDR
+English annotations; no network access is needed. The data and its license
+are in [`emoji/`](emoji/). Skin-tone variants are intentionally omitted for
+now.
+
+<p align="center">
+  <img src="docs/emoji.png" width="60%" alt="Emoji picker with pinned emoji and category filters" />
+</p>
+
 ## Startup and cache
 
 The first launch has no cache and scans the installed applications and
@@ -197,6 +220,7 @@ while Cue is not running.
   "theme": "monokai",
   "glass": "regular",
   "renderer": "gpu",
+  "pinnedEmoji": ["😀", "🔥"],
   "seeded": true
 }
 ```
@@ -207,6 +231,7 @@ while Cue is not running.
 - `theme` is the id of the selected theme (`cue` by default).
 - `glass` is `off`, `subtle`, `regular` or `strong`.
 - `renderer` is `gpu` (default) or `cpu` (lower memory; applies after restart).
+- `pinnedEmoji` is the ordered list of pinned emoji characters.
 - `seeded` records that the first run suggested favorites, so removing
   them all does not bring them back.
 - `windowX`, `windowY` and `windowSet` store the palette's last position.

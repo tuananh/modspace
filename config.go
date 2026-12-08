@@ -33,6 +33,8 @@ type config struct {
 	Glass string `json:"glass,omitempty"`
 	// Renderer is "gpu" (the default) or "cpu" (lower memory).
 	Renderer string `json:"renderer,omitempty"`
+	// PinnedEmoji are the emoji characters shown above the emoji grid.
+	PinnedEmoji []string `json:"pinnedEmoji,omitempty"`
 	// Window position, saved when the palette is dismissed.
 	WindowX   int  `json:"windowX,omitempty"`
 	WindowY   int  `json:"windowY,omitempty"`

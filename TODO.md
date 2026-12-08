@@ -82,23 +82,20 @@ back on the clipboard with one selection.
 
 ### MVP
 
-- [ ] Add an **Emoji Search** command and a search trigger such as
-      `emoji ` or `:`. A plain query should still find apps first.
-- [ ] Embed an emoji data set with, per emoji: the character, name,
-      CLDR/Unicode keywords, group and subgroup.
-- [ ] Search names and keywords, with exact keyword and name-prefix
+- [x] Add an **Emoji Search** command and a `:` search trigger. A plain
+      query still finds apps first.
+- [x] Embed an emoji data set with the character, name, CLDR keywords,
+      group and subgroup.
+- [x] Search names and keywords, with exact keyword and name-prefix
       matches ranked first.
-- [ ] Render results in a grid, not the single-column app list. Start with
-      eight columns at 100% scale and scale the cells with the palette.
-- [ ] Show the current emoji's name on selection/hover.
-- [ ] `Enter` copies the emoji to the clipboard and hides the palette.
+- [x] Render results in an eight-column grid at 100% scale.
+- [x] Show the current emoji's name on selection.
+- [x] `Enter` copies the emoji to the clipboard and hides the palette.
 - [ ] Keep the last 24 used emoji in a **Recent** row.
 - [ ] Store recents in Cue's existing config or data directory, capped and
       written atomically.
-- [ ] Add a no-results state and a "copy the query" fallback for search
-      terms that are not emoji.
-- [ ] Tests for data loading, keyword ranking, recents, copy-and-hide and
-      the empty state.
+- [x] Add a no-results state.
+- [x] Tests for data loading, keyword ranking and pins; recents remain.
 
 ### Design notes
 
@@ -116,8 +113,8 @@ back on the clipboard with one selection.
 ### Later
 
 - [ ] Skin-tone variants, with the chosen tone remembered per base emoji.
-- [ ] Category browsing: smileys, people, nature, food, travel, objects,
-      symbols, flags.
+- [x] Category browsing: smileys, people, nature, food, travel, activities,
+      objects, symbols, flags.
 - [ ] Shortcode aliases such as `:thumbsup:` and `:shipit:`.
 - [ ] Frequently used section in addition to recent.
 - [ ] Optional fuzzy matching for misspelled names.

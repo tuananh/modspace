@@ -1,0 +1,194 @@
+package main
+
+import (
+	_ "embed"
+	"encoding/json"
+	"sort"
+	"strings"
+	"sync"
+)
+
+//go:embed emoji/emoji.json
+var emojiJSON []byte
+
+// emojiItem is one fully-qualified emoji: its character, English name,
+// CLDR keywords and Unicode group.
+type emojiItem struct {
+	Char     string   `json:"c"`
+	Name     string   `json:"n"`
+	Keywords []string `json:"k"`
+	Category string   `json:"g"`
+	Subgroup string   `json:"s"`
+}
+
+var emojiCategories = []struct {
+	id    string
+	label string
+}{
+	{"all", "All"},
+	{"pinned", "Pinned"},
+	{"smileys", "Smileys"},
+	{"people", "People"},
+	{"nature", "Nature"},
+	{"food", "Food"},
+	{"travel", "Travel"},
+	{"activities", "Activities"},
+	{"objects", "Objects"},
+	{"symbols", "Symbols"},
+	{"flags", "Flags"},
+}
+
+const (
+	emojiColumns     = 8
+	emojiRenderLimit = 480
+)
+
+var (
+	emojiOnce  sync.Once
+	emojiAll   []emojiItem
+	emojiByKey map[string]emojiItem
+)
+
+func loadEmoji() []emojiItem {
+	emojiOnce.Do(func() {
+		if err := json.Unmarshal(emojiJSON, &emojiAll); err != nil {
+			logf("loading emoji: %v", err)
+			return
+		}
+		emojiByKey = make(map[string]emojiItem, len(emojiAll))
+		for _, item := range emojiAll {
+			emojiByKey[item.Char] = item
+		}
+		sort.SliceStable(emojiAll, func(i, j int) bool {
+			return emojiCategoryOrder(emojiAll[i].Category) < emojiCategoryOrder(emojiAll[j].Category)
+		})
+	})
+	return emojiAll
+}
+
+func emojiCategoryOrder(id string) int {
+	for i, cat := range emojiCategories {
+		if cat.id == id {
+			return i
+		}
+	}
+	return len(emojiCategories)
+}
+
+func emojiCategoryLabel(id string) string {
+	for _, cat := range emojiCategories {
+		if cat.id == id {
+			return cat.label
+		}
+	}
+	return "Emoji"
+}
+
+func normalizeEmojiCategory(id string) string {
+	for _, cat := range emojiCategories {
+		if cat.id == id {
+			return id
+		}
+	}
+	return "all"
+}
+
+// emojiResults are the visible emoji for one query and category. Pinned
+// matches stay first; the rest are ranked by the same matcher as apps.
+type emojiResults struct {
+	pinned    []emojiItem
+	rest      []emojiItem
+	total     int
+	truncated bool
+}
+
+func searchEmoji(query, category string, pins []string) emojiResults {
+	category = normalizeEmojiCategory(category)
+	items := loadEmoji()
+	q := fold(query)
+	pinnedSet := make(map[string]bool, len(pins))
+	for _, pin := range pins {
+		pinnedSet[pin] = true
+	}
+
+	inCategory := func(item emojiItem) bool {
+		switch category {
+		case "all":
+			return true
+		case "pinned":
+			return pinnedSet[item.Char]
+		default:
+			return item.Category == category
+		}
+	}
+
+	var pinned []emojiItem
+	seenPinned := map[string]bool{}
+	for _, pin := range pins {
+		item, ok := emojiByKey[pin]
+		if !ok || !inCategory(item) || seenPinned[pin] {
+			continue
+		}
+		if _, ok := matchEmoji(item, q); !ok {
+			continue
+		}
+		seenPinned[pin] = true
+		pinned = append(pinned, item)
+	}
+
+	type scored struct {
+		item  emojiItem
+		score int
+		order int
+	}
+	var matches []scored
+	for i, item := range items {
+		if !inCategory(item) || seenPinned[item.Char] {
+			continue
+		}
+		score, ok := matchEmoji(item, q)
+		if !ok {
+			continue
+		}
+		matches = append(matches, scored{item: item, score: score, order: i})
+	}
+	sort.SliceStable(matches, func(i, j int) bool {
+		if q != "" && matches[i].score != matches[j].score {
+			return matches[i].score > matches[j].score
+		}
+		return matches[i].order < matches[j].order
+	})
+	total := len(pinned) + len(matches)
+	limit := emojiRenderLimit
+	if q != "" {
+		limit = 240
+	}
+	if limit < 1 {
+		limit = 1
+	}
+	truncated := len(matches) > limit
+	if truncated {
+		matches = matches[:limit]
+	}
+	rest := make([]emojiItem, len(matches))
+	for i := range matches {
+		rest[i] = matches[i].item
+	}
+	return emojiResults{pinned: pinned, rest: rest, total: total, truncated: truncated}
+}
+
+func matchEmoji(item emojiItem, q string) (int, bool) {
+	if q == "" {
+		return 0, true
+	}
+	keywords := make([]string, 0, len(item.Keywords)+3)
+	keywords = append(keywords, item.Keywords...)
+	keywords = append(keywords, emojiCategoryLabel(item.Category), strings.ReplaceAll(item.Subgroup, "-", " "))
+	return matchEntry(entry{name: item.Name, subtitle: emojiCategoryLabel(item.Category), keywords: keywords}, q)
+}
+
+func emojiFor(char string) (emojiItem, bool) {
+	loadEmoji()
+	item, ok := emojiByKey[char]
+	return item, ok
+}

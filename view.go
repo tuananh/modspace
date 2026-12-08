@@ -79,6 +79,7 @@ func (l *launcher) aboutOverlay() {
 			l.iconTile(glyphSearch, tintBlue, m.v(56)).Style(s.AlignSelf(s.Center))
 			ui.Text(appName).Style(s.FontSize(m.v(22)), s.FontWeight(s.Bold), s.TextColor(colors.textPrimary), s.AlignSelf(s.Center))
 			ui.Text("Version "+appVersion).Style(s.FontSize(m.v(11.5)), s.TextColor(colors.textTertiary), s.AlignSelf(s.Center))
+			ui.Text("Emoji data © Unicode, Inc. / CLDR").Style(s.FontSize(m.v(10.5)), s.TextColor(colors.textTertiary), s.AlignSelf(s.Center))
 			ui.Text("A fast Linux launcher. Search your applications and system commands from one quiet palette.").
 				Style(s.FontSize(m.v(13)), s.TextColor(colors.textSecondary), s.TextAlign(s.Center), s.LineHeight(1.4), s.Padding(0, m.v(4)))
 			ui.Row().Style(s.Gap(m.v(8)), s.Align(s.Center), s.Justify(s.Center), s.Padding(m.v(6), 0)).Children(func() {

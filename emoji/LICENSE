@@ -1,0 +1,16 @@
+Emoji data license
+
+The emoji data in emoji.json is derived from Unicode data files and the
+Unicode CLDR project:
+
+  https://unicode.org/Public/emoji/16.0/emoji-test.txt
+  https://github.com/unicode-org/cldr-json
+
+Copyright © 1991-2024 Unicode, Inc. All rights reserved.
+Distributed under the Terms of Use of the Unicode Consortium:
+https://www.unicode.org/terms_of_use.html
+
+CLDR is distributed under the Unicode License v3:
+https://www.unicode.org/license.txt
+
+The data is embedded at build time; Cue makes no network requests for it.

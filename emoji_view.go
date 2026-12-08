@@ -1,0 +1,310 @@
+package main
+
+import (
+	"fmt"
+	"strings"
+
+	"github.com/egoist/mygo"
+	s "github.com/egoist/mygo/style"
+	"github.com/egoist/mygo/ui"
+)
+
+// openEmoji opens the picker with an empty query.
+func (l *launcher) openEmoji() {
+	l.emojiOpen.Set(true)
+	l.emojiCategory.Set("all")
+	l.query.Set("")
+	l.landEmoji()
+	l.scroll.ScrollTo(0, 0)
+	l.input.Focus()
+}
+
+// openEmojiQuery opens the picker from a ":" prefix, preserving the text
+// after the colon as the filter.
+func (l *launcher) openEmojiQuery(q string) {
+	l.emojiOpen.Set(true)
+	l.emojiCategory.Set("all")
+	l.query.Set(q)
+	l.landEmoji()
+	l.scroll.ScrollTo(0, 0)
+	l.input.Focus()
+}
+
+func (l *launcher) closeEmoji() {
+	l.emojiOpen.Set(false)
+	l.query.Set("")
+	l.emojiCategory.Set("all")
+	l.land()
+	l.input.Focus()
+}
+
+func (l *launcher) emojiResults() emojiResults {
+	return searchEmoji(l.query.Peek(), l.emojiCategory.Peek(), l.cfg.PinnedEmoji)
+}
+
+func (l *launcher) emojiFlat() []emojiItem {
+	res := l.emojiResults()
+	out := make([]emojiItem, 0, len(res.pinned)+len(res.rest))
+	out = append(out, res.pinned...)
+	out = append(out, res.rest...)
+	return out
+}
+
+func (l *launcher) chosenEmoji() (emojiItem, bool) {
+	if !l.emojiOpen.Peek() {
+		return emojiItem{}, false
+	}
+	if char := l.emojiChosen.Peek(); char != "" {
+		if item, ok := emojiFor(char); ok {
+			return item, true
+		}
+	}
+	flat := l.emojiFlat()
+	if len(flat) == 0 {
+		return emojiItem{}, false
+	}
+	return flat[0], true
+}
+
+// landEmoji keeps the keyboard selection in the visible grid.
+func (l *launcher) landEmoji() {
+	if !l.emojiOpen.Peek() {
+		return
+	}
+	flat := l.emojiFlat()
+	if len(flat) == 0 {
+		l.emojiChosen.Set("")
+		return
+	}
+	char := l.emojiChosen.Peek()
+	found := false
+	for _, item := range flat {
+		if item.Char == char {
+			found = true
+			break
+		}
+	}
+	if !found {
+		l.emojiChosen.Set(flat[0].Char)
+	}
+}
+
+func (l *launcher) setEmojiCategory(id string) {
+	l.emojiCategory.Set(normalizeEmojiCategory(id))
+	l.emojiChosen.Set("")
+	l.landEmoji()
+	l.scroll.ScrollTo(0, 0)
+	l.input.Focus()
+}
+
+func (l *launcher) moveEmoji(dx, dy int) {
+	flat := l.emojiFlat()
+	if len(flat) == 0 {
+		return
+	}
+	idx := 0
+	chosen := l.emojiChosen.Peek()
+	for i, item := range flat {
+		if item.Char == chosen {
+			idx = i
+			break
+		}
+	}
+	if dx != 0 {
+		idx += dx
+	} else {
+		idx += dy * emojiColumns
+	}
+	idx = max(0, min(idx, len(flat)-1))
+	item := flat[idx]
+	l.emojiChosen.Set(item.Char)
+	if el, ok := l.emojiEls[item.Char]; ok {
+		el.ScrollIntoView(ui.ScrollIntoViewOptions{Align: s.Center})
+	}
+}
+
+func (l *launcher) copyChosenEmoji() {
+	item, ok := l.chosenEmoji()
+	if !ok {
+		return
+	}
+	mygo.Clipboard.WriteText(item.Char)
+	l.hide()
+}
+
+func (l *launcher) emojiPinnedSet() map[string]bool {
+	out := make(map[string]bool, len(l.cfg.PinnedEmoji))
+	for _, char := range l.cfg.PinnedEmoji {
+		out[char] = true
+	}
+	return out
+}
+
+func (l *launcher) toggleEmojiPin() {
+	item, ok := l.chosenEmoji()
+	if !ok {
+		return
+	}
+	pins := l.cfg.PinnedEmoji
+	next := make([]string, 0, len(pins)+1)
+	found := false
+	for _, char := range pins {
+		if char == item.Char {
+			found = true
+			continue
+		}
+		next = append(next, char)
+	}
+	if !found {
+		next = append([]string{item.Char}, next...)
+		l.showToast("Pinned "+item.Char, toastSuccess)
+	} else {
+		l.showToast("Unpinned "+item.Char, toastPlain)
+	}
+	l.cfg.PinnedEmoji = next
+	_ = l.cfg.save()
+	l.emojiPinsRev.Update(func(n int) int { return n + 1 })
+}
+
+func (l *launcher) emojiActionMenu() []menuItem {
+	item, ok := l.chosenEmoji()
+	if !ok {
+		return nil
+	}
+	pinned := l.emojiPinnedSet()[item.Char]
+	pinLabel := "Pin Emoji"
+	if pinned {
+		pinLabel = "Unpin Emoji"
+	}
+	return []menuItem{
+		{label: "Copy Emoji", shortcut: "↵", glyph: glyphCopy, run: l.copyChosenEmoji},
+		{label: pinLabel, shortcut: "Ctrl+Shift+F", glyph: glyphPin, run: l.toggleEmojiPin},
+		{label: "Copy Name", glyph: glyphCopy, run: func() {
+			mygo.Clipboard.WriteText(item.Name)
+			l.showToast("Name copied", toastPlain)
+		}},
+	}
+}
+
+// emojiContent draws the category bar, pinned row and responsive grid.
+func (l *launcher) emojiContent() {
+	m := l.metrics
+	ui.Dynamic(func() {
+		l.query.Get()
+		l.emojiCategory.Get()
+		l.emojiPinsRev.Get()
+		l.emojiEls = map[string]ui.Element{}
+		res := l.emojiResults()
+		pinnedSet := l.emojiPinnedSet()
+		category := normalizeEmojiCategory(l.emojiCategory.Get())
+		filtering := strings.TrimSpace(l.query.Get()) != ""
+
+		chip := func(id, label string) {
+			active := category == id
+			bg := colors.controlFill
+			ink := colors.textSecondary
+			if active {
+				bg = colors.primary
+				ink = colors.onPrimary
+			}
+			ui.Row().Style(
+				s.Height(m.v(27)), s.Padding(0, m.v(11)), s.Radius(m.v(13)),
+				s.Background(bg), s.Hover(s.Background(colors.controlHover)),
+				s.Align(s.Center), s.Justify(s.Center), s.Cursor(s.CursorPointer),
+			).OnClick(func() { l.setEmojiCategory(id) }).Children(func() {
+				ui.Text(label).Style(s.FontSize(m.v(12)), s.FontWeight(s.Medium), s.TextColor(ink), s.SingleLine(true))
+			})
+		}
+
+		ui.Column().Style(s.Width(s.Fill), s.Gap(m.v(4))).Children(func() {
+			ui.Spacer().Style(s.Height(m.headerTop + m.headerHeight - m.v(18)))
+			ui.Row().Style(
+				s.Padding(0, m.v(8)), s.Gap(m.v(6)),
+				s.Direction(s.Horizontal), s.Wrap(true),
+			).Children(func() {
+				for _, cat := range emojiCategories {
+					chip(cat.id, cat.label)
+				}
+			})
+			ui.Row().Style(
+				s.Padding(m.v(7), m.v(8)), s.Align(s.Center), s.Gap(m.v(8)),
+			).Children(func() {
+				ui.Text(func() string {
+					l.emojiChosen.Get()
+					if item, ok := l.chosenEmoji(); ok {
+						return item.Char + "  " + item.Name
+					}
+					return "No emoji"
+				}).Style(s.Grow(1), s.SingleLine(true), s.FontSize(m.v(13)), s.TextColor(colors.textPrimary))
+				ui.Text("↵ copy · Ctrl+Shift+F pin").Style(s.FontSize(m.v(11)), s.TextColor(colors.textTertiary), s.NoShrink(true))
+			})
+
+			grid := func(items []emojiItem) {
+				for start := 0; start < len(items); start += emojiColumns {
+					end := min(start+emojiColumns, len(items))
+					ui.Row().Style(
+						s.Direction(s.Horizontal), s.Gap(m.v(4)),
+					).Children(func() {
+						for _, item := range items[start:end] {
+							l.emojiCell(item, pinnedSet[item.Char])
+						}
+						for i := end - start; i < emojiColumns; i++ {
+							ui.Spacer().Style(s.Width(m.v(80)), s.Height(m.v(80)))
+						}
+					})
+				}
+			}
+
+			if len(res.pinned) > 0 {
+				ui.Text("Pinned").Style(l.look.section)
+				grid(res.pinned)
+			}
+			if len(res.rest) > 0 {
+				title := emojiCategoryLabel(category)
+				if filtering {
+					title = "Results"
+				}
+				ui.Text(title).Style(l.look.section)
+				grid(res.rest)
+			}
+			if len(res.pinned) == 0 && len(res.rest) == 0 {
+				ui.Text("No emoji match.").Style(
+					s.Padding(m.v(8), m.v(6)), s.FontSize(m.v(13)), s.TextColor(colors.textTertiary),
+				)
+			}
+			if res.truncated {
+				ui.Text(fmt.Sprintf("Showing %d of %d — choose a category to narrow.", len(res.pinned)+len(res.rest), res.total)).
+					Style(s.Padding(m.v(8), m.v(6)), s.FontSize(m.v(11.5)), s.TextColor(colors.textTertiary))
+			}
+			ui.Spacer().Style(s.Height(m.footerHeight + m.footerInset + m.v(30)))
+		})
+	})
+}
+
+func (l *launcher) emojiCell(item emojiItem, pinned bool) {
+	m := l.metrics
+	cell := ui.Box().Style(
+		s.Width(m.v(80)), s.Height(m.v(80)), s.Radius(m.v(15)),
+		s.Align(s.Center), s.Justify(s.Center),
+		s.Background(s.Transparent), s.Hover(s.Background(colors.controlFill)),
+		s.Cursor(s.CursorPointer),
+		s.When(func() bool { return l.emojiChosen.Get() == item.Char },
+			s.Background(colors.controlHover),
+			s.BorderWidth(m.v(1.5)), s.BorderColor(colors.accent),
+		),
+		s.When(pinned, s.BorderWidth(m.v(1)), s.BorderColor(colors.accent)),
+	).Role(ui.RoleButton).Label(item.Name).OnClick(func() {
+		l.emojiChosen.Set(item.Char)
+		l.copyChosenEmoji()
+	}).Children(func() {
+		ui.Text(item.Char).Style(s.FontSize(m.v(34)), s.SingleLine(true))
+		if pinned {
+			ui.Box().Style(
+				s.Position(s.Absolute), s.Top(m.v(7)), s.Right(m.v(7)),
+				s.Width(m.v(7)), s.Height(m.v(7)), s.Radius(m.v(4)),
+				s.Background(colors.accent),
+			)
+		}
+	})
+	l.emojiEls[item.Char] = cell
+}

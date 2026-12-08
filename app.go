@@ -79,27 +79,32 @@ type launcher struct {
 	look    *look
 	display mygo.Display
 
-	entries      *ui.Signal[[]entry]
-	query        *ui.Signal[string]
-	loading      *ui.Signal[bool]
-	favorites    *ui.Signal[[]string]
-	chosen       *ui.Signal[string]
-	usageRev     *ui.Signal[int]
-	menu         *ui.Signal[menuKind]
-	menuIndex    *ui.Signal[int]
-	about        *ui.Signal[bool]
-	settingsOpen *ui.Signal[bool]
-	pending      *ui.Signal[*confirmRequest]
-	volumeOpen   *ui.Signal[bool]
-	volumeDraft  *ui.Signal[string]
-	themeRev     *ui.Signal[int]
-	toastMsg     *ui.Signal[*toast]
+	entries       *ui.Signal[[]entry]
+	query         *ui.Signal[string]
+	loading       *ui.Signal[bool]
+	favorites     *ui.Signal[[]string]
+	chosen        *ui.Signal[string]
+	usageRev      *ui.Signal[int]
+	menu          *ui.Signal[menuKind]
+	menuIndex     *ui.Signal[int]
+	about         *ui.Signal[bool]
+	settingsOpen  *ui.Signal[bool]
+	pending       *ui.Signal[*confirmRequest]
+	volumeOpen    *ui.Signal[bool]
+	volumeDraft   *ui.Signal[string]
+	emojiOpen     *ui.Signal[bool]
+	emojiCategory *ui.Signal[string]
+	emojiChosen   *ui.Signal[string]
+	emojiPinsRev  *ui.Signal[int]
+	themeRev      *ui.Signal[int]
+	toastMsg      *ui.Signal[*toast]
 
 	sections    *ui.Memo[[]launcherSection]
 	rows        *ui.Memo[[]listRow]
 	input       ui.Element
 	scroll      *ui.ScrollState
 	volumeInput ui.Element
+	emojiEls    map[string]ui.Element
 	viewReady   bool
 
 	displayScale float64
@@ -158,6 +163,11 @@ func newLauncher(cfg *config, m paletteMetrics, lk *look, d mygo.Display) *launc
 		pending:        ui.NewSignal[*confirmRequest](nil),
 		volumeOpen:     ui.NewSignal(false),
 		volumeDraft:    ui.NewSignal(""),
+		emojiOpen:      ui.NewSignal(false),
+		emojiCategory:  ui.NewSignal("all"),
+		emojiChosen:    ui.NewSignal(""),
+		emojiPinsRev:   ui.NewSignal(0),
+		emojiEls:       map[string]ui.Element{},
 		themeRev:       ui.NewSignal(0),
 		toastMsg:       ui.NewSignal[*toast](nil),
 		rowEls:         map[string]ui.Element{},
@@ -203,10 +213,22 @@ func (l *launcher) view() {
 	l.scroll = ui.NewScrollState()
 
 	ui.WatchFunc(l.query.Get, func(q, prev string) {
-		if q != prev {
-			l.menu.Set(menuNone)
-			l.land()
+		if q == prev {
+			return
 		}
+		l.menu.Set(menuNone)
+		if l.emojiOpen.Peek() {
+			l.landEmoji()
+			if l.scroll != nil {
+				l.scroll.ScrollTo(0, 0)
+			}
+			return
+		}
+		if strings.HasPrefix(strings.TrimSpace(q), ":") {
+			l.openEmojiQuery(strings.TrimPrefix(strings.TrimSpace(q), ":"))
+			return
+		}
+		l.land()
 	}, func(a, b string) bool { return a == b })
 	ui.WatchFunc(l.sections.Get, func(secs, _ []launcherSection) {
 		flat := flatten(secs)
@@ -228,7 +250,13 @@ func (l *launcher) view() {
 	ui.Shortcut(ui.Ctrl, ui.KeyP, l.openSettings)
 	ui.Shortcut(ui.Ctrl, ui.KeyQ, func() { mygo.App.Quit() })
 	ui.Shortcut(ui.Ctrl, ui.KeyR, func() { l.reloadApps(true) })
-	ui.Shortcut(ui.Ctrl|ui.Shift, ui.KeyF, l.toggleFavorite)
+	ui.Shortcut(ui.Ctrl|ui.Shift, ui.KeyF, func() {
+		if l.emojiOpen.Peek() {
+			l.toggleEmojiPin()
+			return
+		}
+		l.toggleFavorite()
+	})
 	ui.Shortcut(ui.Ctrl, ui.KeyEnter, l.revealChosen)
 	ui.Shortcut(ui.Ctrl, ui.KeyC, l.copyChosen)
 
@@ -277,6 +305,43 @@ func (l *launcher) panelBody() {
 // paletteContent is the launcher proper: the list under the floating bars.
 func (l *launcher) paletteContent() {
 	m := l.metrics
+	ui.Dynamic(func() {
+		if l.emojiOpen.Get() {
+			ui.ScrollView().
+				Style(l.look.list, s.Padding(0, m.listPadX)).
+				ScrollbarInsets(s.Pad(m.v(4), m.v(7), m.v(4), 0)).
+				ScrollbarStyle(ui.ScrollbarStyle{
+					TrackWidth: m.v(10), ThumbWidth: m.v(5), Radius: m.v(3),
+					Thumb: colors.textTertiary, Hover: colors.textSecondary, Active: colors.textPrimary,
+				}).
+				TrackScroll(l.scroll).
+				Mask(fadeMask(m)).
+				Children(l.emojiContent)
+			return
+		}
+		l.listScroll()
+	})
+
+	// The bars float, but the list under them fades rather than colliding
+	// with the search text and the action pill.
+	ui.Box().Style(
+		s.Position(s.Absolute), s.Top(0), s.Left(0), s.Right(0),
+		s.Height(m.headerTop+m.headerHeight),
+		ui.GradientFill(ui.LinearGradient{Angle: 180, From: colors.scrim, To: s.Transparent}),
+	)
+	ui.Box().Style(
+		s.Position(s.Absolute), s.Left(0), s.Right(0), s.Bottom(0),
+		s.Height(m.footerHeight+m.footerInset*2),
+		ui.GradientFill(ui.LinearGradient{Angle: 0, From: colors.scrim, To: s.Transparent}),
+	)
+	l.headerBar()
+	l.footerBar()
+	l.overlays()
+}
+
+// listScroll is the applications and commands list.
+func (l *launcher) listScroll() {
+	m := l.metrics
 	// The list fills the surface and dissolves under the bars.
 	ui.ScrollView().
 		Style(l.look.list, s.Padding(0, m.listPadX)).
@@ -302,33 +367,23 @@ func (l *launcher) paletteContent() {
 			})
 		})
 
-	// The bars float, but the list under them fades rather than colliding
-	// with the search text and the action pill.
-	ui.Box().Style(
-		s.Position(s.Absolute), s.Top(0), s.Left(0), s.Right(0),
-		s.Height(m.headerTop+m.headerHeight),
-		ui.GradientFill(ui.LinearGradient{Angle: 180, From: colors.scrim, To: s.Transparent}),
-	)
-	ui.Box().Style(
-		s.Position(s.Absolute), s.Left(0), s.Right(0), s.Bottom(0),
-		s.Height(m.footerHeight+m.footerInset*2),
-		ui.GradientFill(ui.LinearGradient{Angle: 0, From: colors.scrim, To: s.Transparent}),
-	)
-	l.headerBar()
-	l.footerBar()
-	l.overlays()
 }
 
 func (l *launcher) headerBar() {
 	ui.Row().Style(l.look.header).Children(func() {
 		ui.Icon(glyphSearch).Style(l.look.search)
 		l.input = ui.TextInput(l.query).
-			Placeholder("Search for apps and commands…").
+			Placeholder(func() string {
+				if l.emojiOpen.Get() {
+					return "Search emoji…"
+				}
+				return "Search for apps and commands…"
+			}).
 			OnSubmit(l.enter).
 			Search().
 			Label("Search apps and commands").
 			Style(l.look.input)
-		ui.Show(func() bool { return strings.TrimSpace(l.query.Get()) != "" }, func() {
+		ui.Show(func() bool { return !l.emojiOpen.Get() && strings.TrimSpace(l.query.Get()) != "" }, func() {
 			quick := ui.Row().Style(
 				s.Height(l.metrics.v(26)), s.Padding(0, l.metrics.v(10)), s.Radius(l.metrics.v(13)),
 				s.Direction(s.Horizontal), s.Align(s.Center), s.Gap(l.metrics.v(6)),
@@ -396,6 +451,9 @@ func (l *launcher) keyCap(text string) {
 }
 
 func (l *launcher) primaryLabel() string {
+	if l.emojiOpen.Get() {
+		return "Copy Emoji"
+	}
 	e, ok := l.chosenEntry()
 	if !ok {
 		return "Open"
@@ -462,6 +520,10 @@ func (l *launcher) escape() {
 		l.menu.Set(menuNone)
 		return
 	}
+	if l.emojiOpen.Peek() {
+		l.closeEmoji()
+		return
+	}
 	if l.query.Peek() != "" {
 		l.query.Set("")
 		l.land()
@@ -487,6 +549,10 @@ func (l *launcher) enter() {
 		l.runMenu(l.menuIndex.Peek())
 		return
 	}
+	if l.emojiOpen.Peek() {
+		l.copyChosenEmoji()
+		return
+	}
 	if l.about.Peek() {
 		l.about.Set(false)
 		return
@@ -507,6 +573,10 @@ func (l *launcher) move(by int) {
 		i := l.menuIndex.Peek() + by
 		i = max(0, min(i, n-1))
 		l.menuIndex.Set(i)
+		return
+	}
+	if l.emojiOpen.Peek() {
+		l.moveEmoji(0, by)
 		return
 	}
 	flat := flatten(l.sections.Peek())
@@ -642,6 +712,12 @@ func (l *launcher) toggleActions() {
 		l.menu.Set(menuNone)
 		return
 	}
+	if l.emojiOpen.Peek() {
+		l.menuItems = l.emojiActionMenu()
+		l.menuIndex.Set(0)
+		l.menu.Set(menuActions)
+		return
+	}
 	if _, ok := l.chosenEntry(); !ok {
 		return
 	}
@@ -760,6 +836,10 @@ func (l *launcher) revealChosen() {
 
 func (l *launcher) copyChosen() {
 	if l.settingsOpen.Peek() || l.about.Peek() || l.pending.Peek() != nil || l.volumeOpen.Peek() {
+		return
+	}
+	if l.emojiOpen.Peek() {
+		l.copyChosenEmoji()
 		return
 	}
 	if e, ok := l.chosenEntry(); ok {
@@ -1086,6 +1166,8 @@ func (l *launcher) show() {
 	}
 	l.panel.SetContentBounds(mygo.Rectangle{X: winX, Y: winY, Width: int(l.winW), Height: int(l.winH)})
 	l.measureFrameOffset(winX, winY)
+	l.emojiOpen.Set(false)
+	l.emojiCategory.Set("all")
 	l.query.Set("")
 	l.menu.Set(menuNone)
 	l.about.Set(false)
@@ -1117,6 +1199,7 @@ func (l *launcher) hide() {
 	l.settingsOpen.Set(false)
 	l.pending.Set(nil)
 	l.volumeOpen.Set(false)
+	l.emojiOpen.Set(false)
 	l.saveWindowPosition()
 	if l.panel != nil {
 		l.panel.Hide()

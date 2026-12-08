@@ -1,0 +1,88 @@
+package main
+
+import (
+	"strings"
+	"testing"
+)
+
+func TestEmojiData(t *testing.T) {
+	items := loadEmoji()
+	if len(items) < 1500 {
+		t.Fatalf("only %d emoji", len(items))
+	}
+	seen := map[string]bool{}
+	for _, item := range items {
+		if item.Char == "" || item.Name == "" {
+			t.Fatalf("empty emoji: %+v", item)
+		}
+		if seen[item.Char] {
+			t.Fatalf("duplicate emoji %q", item.Char)
+		}
+		seen[item.Char] = true
+		if normalizeEmojiCategory(item.Category) != item.Category {
+			t.Fatalf("unknown category %q", item.Category)
+		}
+		for _, r := range item.Char {
+			if r >= 0x1F3FB && r <= 0x1F3FF {
+				t.Fatalf("skin tone in default set: %q", item.Char)
+			}
+		}
+	}
+}
+
+func TestEmojiSearchCategoriesAndPins(t *testing.T) {
+	all := searchEmoji("", "all", nil)
+	if all.total == 0 || len(all.pinned) != 0 {
+		t.Fatalf("all results: %+v", all)
+	}
+	food := searchEmoji("", "food", nil)
+	if len(food.rest) == 0 {
+		t.Fatal("no food")
+	}
+	for _, item := range food.rest {
+		if item.Category != "food" {
+			t.Fatalf("food category contains %q (%s)", item.Char, item.Category)
+		}
+	}
+	pinned := searchEmoji("", "all", []string{"😀"})
+	if len(pinned.pinned) != 1 || pinned.pinned[0].Char != "😀" || pinned.rest[0].Char == "😀" {
+		t.Fatalf("pinned results: %+v", pinned)
+	}
+	if got := searchEmoji("", "pinned", []string{"😀"}); len(got.pinned) != 1 || len(got.rest) != 0 {
+		t.Fatalf("pinned category: %+v", got)
+	}
+	grin := searchEmoji("grinning", "all", nil)
+	if len(grin.rest) == 0 || !strings.Contains(strings.ToLower(grin.rest[0].Name), "grinning") {
+		t.Fatalf("grinning search: %+v", grin.rest[:min(3, len(grin.rest))])
+	}
+	if got := searchEmoji("zzzzznope", "all", nil); len(got.pinned)+len(got.rest) != 0 {
+		t.Fatalf("no-results search returned %+v", got)
+	}
+}
+
+func TestToggleEmojiPin(t *testing.T) {
+	l, cfg, _ := testLauncher(t)
+	l.emojiOpen.Set(true)
+	l.emojiCategory.Set("all")
+	l.emojiChosen.Set("😀")
+	l.toggleEmojiPin()
+	if len(cfg.PinnedEmoji) != 1 || cfg.PinnedEmoji[0] != "😀" {
+		t.Fatalf("pins = %v", cfg.PinnedEmoji)
+	}
+	l.toggleEmojiPin()
+	if len(cfg.PinnedEmoji) != 0 {
+		t.Fatalf("pins after unpin = %v", cfg.PinnedEmoji)
+	}
+}
+
+func TestEmojiView(t *testing.T) {
+	l, _, tt := testLauncher(t)
+	l.openEmoji()
+	tt.Frame()
+	if !tt.HasText("Pinned") || !tt.HasText("Smileys") || !tt.HasText("All") {
+		t.Fatalf("emoji categories: %v", tt.Texts())
+	}
+	if !tt.HasText("grinning face") {
+		t.Fatalf("emoji grid did not render: %v", tt.Texts())
+	}
+}
