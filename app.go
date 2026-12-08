@@ -1541,6 +1541,7 @@ func (l *launcher) setUpTray() {
 
 // ready creates the palette window and starts the services around it.
 func (l *launcher) ready() {
+	migrateLegacyCache()
 	l.loadClips()
 	primed, cacheFresh, missingIcons := l.primeAppCache()
 	l.panel = mygo.NewWindow(mygo.WindowOptions{

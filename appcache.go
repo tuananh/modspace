@@ -45,6 +45,43 @@ func appCachePath() (string, error) {
 	return filepath.Join(dir, "apps.json"), nil
 }
 
+// migrateLegacyCache carries the previous warm cache across the rename.
+func migrateLegacyCache() {
+	newDir, err := modspaceCacheDir()
+	if err != nil {
+		return
+	}
+	if _, err := os.Stat(filepath.Join(newDir, "apps.json")); err == nil {
+		return
+	}
+	base, err := os.UserCacheDir()
+	if err != nil {
+		return
+	}
+	oldDir := filepath.Join(base, "cue")
+	if _, err := os.Stat(filepath.Join(oldDir, "apps.json")); err != nil {
+		return
+	}
+	if err := os.MkdirAll(filepath.Join(newDir, "icons"), 0o755); err != nil {
+		return
+	}
+	if data, err := os.ReadFile(filepath.Join(oldDir, "apps.json")); err == nil {
+		_ = os.WriteFile(filepath.Join(newDir, "apps.json"), data, 0o644)
+	}
+	entries, err := os.ReadDir(filepath.Join(oldDir, "icons"))
+	if err != nil {
+		return
+	}
+	for _, entry := range entries {
+		if entry.IsDir() {
+			continue
+		}
+		if data, err := os.ReadFile(filepath.Join(oldDir, "icons", entry.Name())); err == nil {
+			_ = os.WriteFile(filepath.Join(newDir, "icons", entry.Name()), data, 0o644)
+		}
+	}
+}
+
 func loadAppCache() ([]mygo.InstalledApp, time.Time, bool) {
 	path, err := appCachePath()
 	if err != nil {

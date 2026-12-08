@@ -72,3 +72,25 @@ func TestIconCacheThemeSeparated(t *testing.T) {
 		t.Fatalf("adwaita icon = %q, %v", got, ok)
 	}
 }
+
+func TestMigrateLegacyCache(t *testing.T) {
+	base := t.TempDir()
+	t.Setenv("XDG_CACHE_HOME", base)
+	old := filepath.Join(base, "cue")
+	if err := os.MkdirAll(filepath.Join(old, "icons"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(old, "apps.json"), []byte(`{"version":1,"apps":[]}`), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(old, "icons", "a.png"), []byte("png"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	migrateLegacyCache()
+	if _, err := os.Stat(filepath.Join(base, "modspace", "apps.json")); err != nil {
+		t.Fatal(err)
+	}
+	if data, err := os.ReadFile(filepath.Join(base, "modspace", "icons", "a.png")); err != nil || string(data) != "png" {
+		t.Fatalf("icon = %q, %v", data, err)
+	}
+}
