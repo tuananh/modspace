@@ -1134,7 +1134,7 @@ func (l *launcher) loadIfStale() {
 	if l.loadingNow {
 		return
 	}
-	if l.loadedAt.IsZero() || l.now().Sub(l.loadedAt) > 30*time.Second {
+	if l.loadedAt.IsZero() || l.now().Sub(l.loadedAt) > appCacheTTL {
 		l.reloadApps(false)
 	}
 }
@@ -1146,20 +1146,25 @@ func (l *launcher) reloadApps(announce bool) {
 		return
 	}
 	l.loadingNow = true
-	l.loading.Set(true)
+	if len(l.entries.Peek()) == 0 {
+		l.loading.Set(true)
+	}
 	panel := l.panel
 	go func() {
 		started := time.Now()
 		apps, err := mygo.Shell.InstalledApps()
 		if err != nil {
 			logf("listing applications: %v", err)
+		} else if len(apps) > 0 {
+			if err := saveAppCache(apps); err != nil {
+				logf("caching applications: %v", err)
+			}
 		}
 		entries := appEntries(apps)
 		entries = append(entries, l.commands...)
-		entries = l.loadIcons(entries)
-		logf("applications: %d apps in %s", len(apps), time.Since(started).Round(time.Millisecond))
-		apply := func() {
-			l.loadingNow = false
+		// Publish names first; decoding every icon takes much longer than
+		// listing the applications.
+		base := func() {
 			l.loading.Set(false)
 			l.entries.Set(entries)
 			l.loadedAt = l.now()
@@ -1167,6 +1172,22 @@ func (l *launcher) reloadApps(announce bool) {
 				l.cfg.seedFavorites(entries)
 				l.favorites.Set(append([]string(nil), l.cfg.Favorites...))
 			}
+			if l.chosen.Peek() == "" && l.sections != nil {
+				l.land()
+			}
+		}
+		if panel != nil {
+			panel.Update(base)
+		} else {
+			base()
+		}
+		entries = l.loadIcons(entries)
+		logf("applications: %d apps in %s", len(apps), time.Since(started).Round(time.Millisecond))
+		apply := func() {
+			l.loadingNow = false
+			l.loading.Set(false)
+			l.entries.Set(entries)
+			l.loadedAt = l.now()
 			if announce {
 				l.showToast(fmt.Sprintf("%d applications", len(entries)-len(l.commands)), toastSuccess)
 			}
@@ -1264,6 +1285,7 @@ func (l *launcher) setUpTray() {
 
 // ready creates the palette window and starts the services around it.
 func (l *launcher) ready() {
+	primed, cacheFresh, missingIcons := l.primeAppCache()
 	l.panel = mygo.NewWindow(mygo.WindowOptions{
 		Title:         appName,
 		Panel:         true,
@@ -1314,7 +1336,9 @@ func (l *launcher) ready() {
 	}
 	l.registerShortcut()
 	l.setUpTray()
-	l.reloadApps(false)
+	if !primed || !cacheFresh || missingIcons {
+		l.reloadApps(false)
+	}
 }
 
 // openTerminal starts the user's terminal emulator.

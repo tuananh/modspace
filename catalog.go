@@ -104,11 +104,7 @@ func isCueItself(app mygo.InstalledApp) bool {
 // have one. It runs off the main thread; Shell.FileIcon hops to the main
 // thread for each icon.
 func (l *launcher) loadIcons(entries []entry) []entry {
-	scale := l.displayScale
-	if scale < 1 {
-		scale = 1
-	}
-	px := int(float64(l.metrics.rowIcon)*float64(scale)*1.25 + 0.5)
+	px := l.iconPixels()
 	out := append([]entry(nil), entries...)
 	for i := range out {
 		if out[i].kind != kindApp {
@@ -128,6 +124,7 @@ func (l *launcher) loadIcons(entries []entry) []entry {
 		}
 		l.iconCache[out[i].path] = bitmap
 		out[i].icon = bitmap
+		saveCachedIcon(out[i].path, px, data)
 	}
 	return out
 }
