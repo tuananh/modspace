@@ -36,7 +36,9 @@ for k, v in ann.items():
     by_key.setdefault(norm_key(k), v)
 
 group = subgroup = None
-out = []
+bases = []
+variants = {}
+tone_mods = {0x1F3FB: 0, 0x1F3FC: 1, 0x1F3FD: 2, 0x1F3FE: 3, 0x1F3FF: 4}
 line_re = re.compile(r"^([0-9A-F ]+)\s*;\s*([a-z-]+)\s*#\s*(\S+)\s+E[\d.]+\s+(.*)$")
 with open(EMOJI_TEST, encoding="utf-8") as f:
     for line in f:
@@ -53,8 +55,13 @@ with open(EMOJI_TEST, encoding="utf-8") as f:
         if not m or m.group(2) != "fully-qualified":
             continue
         char = m.group(3)
-        # Skin tones come later; keep the default presentation for now.
-        if any(0x1F3FB <= ord(r) <= 0x1F3FF for r in char):
+        tones = [tone_mods[ord(r)] for r in char if ord(r) in tone_mods]
+        if tones:
+            # Multi-person multi-tone sequences are left out for now.
+            if len(tones) != 1:
+                continue
+            base = "".join(r for r in char if ord(r) not in tone_mods)
+            variants.setdefault(base, {})[tones[0]] = char
             continue
         name = m.group(4).strip()
         data = by_key.get(norm_key(char)) or {}
@@ -75,13 +82,20 @@ with open(EMOJI_TEST, encoding="utf-8") as f:
             clean.append(k)
             if len(clean) >= 14:
                 break
-        out.append({
+        bases.append({
             "c": char,
             "n": name,
             "k": clean,
             "g": groups.get(group, "symbols"),
             "s": subgroup or "",
         })
+
+out = []
+for item in bases:
+    tones = variants.get(item["c"], {})
+    if tones:
+        item["t"] = [tones.get(i, "") for i in range(5)]
+    out.append(item)
 
 with open(OUT, "w", encoding="utf-8") as f:
     json.dump(out, f, ensure_ascii=False, separators=(",", ":"))

@@ -173,10 +173,14 @@ keep it in the Pinned section above the grid. Pins are saved in the
 `pinnedEmoji` config list. The grid fills the palette width with twelve columns and is paged while
 browsing.
 
+The tone dropdown beside the category filter selects the default skin tone
+for emoji that support one; emoji without a variant keep their default
+presentation. The choice is saved as `emojiTone`.
+
 The emoji table is embedded from Unicode 16.0 `emoji-test.txt` and CLDR
-English annotations; no network access is needed. The data and its license
-are in [`emoji/`](emoji/). Skin-tone variants are intentionally omitted for
-now.
+English annotations; no network access is needed. Single-tone variants are
+embedded with their base emoji; multi-person multi-tone sequences are left
+for a later release. The data and its license are in [`emoji/`](emoji/).
 
 <p align="center">
   <img src="docs/emoji.png" width="60%" alt="Emoji picker with pinned emoji and category dropdown" />
@@ -235,6 +239,8 @@ while Cue is not running.
 - `glass` is `off`, `subtle`, `regular` or `strong`.
 - `renderer` is `gpu` (default) or `cpu` (lower memory; applies after restart).
 - `pinnedEmoji` is the ordered list of pinned emoji characters.
+- `emojiTone` is `default`, `light`, `medium-light`, `medium`,
+  `medium-dark` or `dark`.
 - `seeded` records that the first run suggested favorites, so removing
   them all does not bring them back.
 - `windowX`, `windowY` and `windowSet` store the palette's last position.

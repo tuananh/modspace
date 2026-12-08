@@ -35,6 +35,9 @@ type config struct {
 	Renderer string `json:"renderer,omitempty"`
 	// PinnedEmoji are the emoji characters shown above the emoji grid.
 	PinnedEmoji []string `json:"pinnedEmoji,omitempty"`
+	// EmojiTone is the default skin tone: default, light, medium-light,
+	// medium, medium-dark or dark.
+	EmojiTone string `json:"emojiTone,omitempty"`
 	// Window position, saved when the palette is dismissed.
 	WindowX   int  `json:"windowX,omitempty"`
 	WindowY   int  `json:"windowY,omitempty"`

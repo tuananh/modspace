@@ -11,6 +11,6 @@ Regenerate from the repository root after downloading both sources:
 python3 scripts/gen_emoji.py emoji-test.txt annotations.json emoji/emoji.json
 ```
 
-The sources and their license are described in [LICENSE](LICENSE). The
-generator keeps default skin-tone presentations; skin-tone variants are left
-for a later release.
+The sources and their license are described in [LICENSE](LICENSE). Single
+skin-tone variants are attached to their base emoji in the `t` array;
+multi-person multi-tone variants are left for a later release.

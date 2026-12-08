@@ -127,7 +127,7 @@ func (l *launcher) copyChosenEmoji() {
 	if !ok {
 		return
 	}
-	mygo.Clipboard.WriteText(item.Char)
+	mygo.Clipboard.WriteText(item.display(l.emojiTone.Peek()))
 	l.hide()
 }
 
@@ -185,6 +185,44 @@ func (l *launcher) emojiActionMenu() []menuItem {
 	}
 }
 
+// emojiToneSelect is the skin-tone dropdown beside the category dropdown.
+func (l *launcher) emojiToneSelect() {
+	m := l.metrics
+	sel := ui.SelectBase(l.emojiTone)
+	sel.Trigger.Label("Skin tone").Style(
+		s.Width(m.v(150)), s.Height(m.v(26)),
+		s.Padding(0, m.v(9)), s.Radius(m.v(13)),
+		s.Direction(s.Horizontal), s.Align(s.Center), s.Gap(m.v(5)),
+		s.Background(colors.controlFill),
+		s.Hover(s.Background(colors.controlHover)),
+		s.Cursor(s.CursorPointer), s.NoShrink(true),
+	).Children(func() {
+		ui.Text(func() string { return "Tone: " + emojiToneLabel(l.emojiTone.Get()) }).
+			Style(s.Grow(1), s.SingleLine(true), s.FontSize(m.v(12)), s.FontWeight(s.Medium), s.TextColor(colors.textSecondary))
+		ui.Icon(glyphChevronDown).Style(s.Width(m.v(13)), s.Height(m.v(13)), s.TextColor(colors.textTertiary))
+	})
+	sel.Popup(func(panel ui.Element) {
+		panel.Style(
+			s.Background(colors.menu), s.Padding(m.v(6)), s.Radius(m.v(12)),
+			s.BorderWidth(m.v(1)), s.BorderColor(colors.menuBorder),
+			s.Shadow(s.BoxShadow{Y: m.v(8), Blur: m.v(24), Color: colors.shadow}),
+		)
+		for _, tone := range emojiTones {
+			item := sel.Item(tone.id).Label(tone.label).Style(
+				s.Height(m.v(30)), s.Width(s.Fill), s.Padding(0, m.v(8)), s.Radius(m.v(7)),
+				s.Direction(s.Horizontal), s.Align(s.Center), s.Gap(m.v(8)),
+				s.Hover(s.Background(colors.controlFill)),
+			)
+			item.Children(func() {
+				ui.Text(tone.label).Style(s.Grow(1), s.SingleLine(true), s.FontSize(m.v(12.5)), s.TextColor(colors.textPrimary))
+				if normalizeEmojiTone(l.emojiTone.Peek()) == tone.id {
+					ui.Icon(glyphCheck).Style(s.Width(m.v(14)), s.Height(m.v(14)), s.TextColor(colors.success))
+				}
+			})
+		}
+	})
+}
+
 // emojiCategorySelect is the category dropdown beside the search field.
 func (l *launcher) emojiCategorySelect() {
 	m := l.metrics
@@ -226,6 +264,7 @@ func (l *launcher) emojiCategorySelect() {
 // emojiHoverPill shows the hovered emoji's name without taking grid space.
 func (l *launcher) emojiHoverPill() {
 	ui.Dynamic(func() {
+		tone := l.emojiTone.Get()
 		item, ok := emojiFor(l.emojiHover.Get())
 		if !ok {
 			return
@@ -244,7 +283,7 @@ func (l *launcher) emojiHoverPill() {
 				s.Shadow(s.BoxShadow{Y: m.v(4), Blur: m.v(14), Color: colors.shadow}),
 				s.Align(s.Center), s.Gap(m.v(8)),
 			).Children(func() {
-				ui.Text(item.Char).Style(s.FontSize(m.v(16)), s.SingleLine(true))
+				ui.Text(item.display(tone)).Style(s.FontSize(m.v(16)), s.SingleLine(true))
 				ui.Text(item.Name).Style(s.FontSize(m.v(12)), s.TextColor(colors.textSecondary), s.SingleLine(true))
 			})
 		})
@@ -258,6 +297,7 @@ func (l *launcher) emojiContent() {
 		l.query.Get()
 		l.emojiCategory.Get()
 		l.emojiPinsRev.Get()
+		tone := l.emojiTone.Get()
 		l.emojiEls = map[string]ui.Element{}
 		res := l.emojiResults()
 		pinnedSet := l.emojiPinnedSet()
@@ -274,7 +314,7 @@ func (l *launcher) emojiContent() {
 						s.Direction(s.Horizontal), s.Gap(m.v(4)),
 					).Children(func() {
 						for _, item := range items[start:end] {
-							l.emojiCell(item, pinnedSet[item.Char], cellSize)
+							l.emojiCell(item, pinnedSet[item.Char], cellSize, tone)
 						}
 						for i := end - start; i < cols; i++ {
 							ui.Spacer().Style(s.Width(cellSize), s.Height(cellSize))
@@ -319,7 +359,7 @@ func (l *launcher) emojiGrid() (int, float32) {
 	return emojiColumns, cell
 }
 
-func (l *launcher) emojiCell(item emojiItem, pinned bool, size float32) {
+func (l *launcher) emojiCell(item emojiItem, pinned bool, size float32, tone string) {
 	m := l.metrics
 	cell := ui.Box().Style(
 		s.Width(size), s.Height(size), s.Radius(m.v(12)),
@@ -343,7 +383,7 @@ func (l *launcher) emojiCell(item emojiItem, pinned bool, size float32) {
 			l.emojiChosen.Set(item.Char)
 			l.copyChosenEmoji()
 		}).Children(func() {
-		ui.Text(item.Char).Style(s.FontSize(m.rowIcon), s.SingleLine(true))
+		ui.Text(item.display(tone)).Style(s.FontSize(m.rowIcon), s.SingleLine(true))
 		if pinned {
 			ui.Box().Style(
 				s.Position(s.Absolute), s.Top(m.v(6)), s.Right(m.v(6)),

@@ -30,6 +30,7 @@ func TestConfigRoundTrip(t *testing.T) {
 	c.Glass = "strong"
 	c.Renderer = "cpu"
 	c.PinnedEmoji = []string{"😀", "🔥"}
+	c.EmojiTone = "dark"
 	c.WindowX, c.WindowY, c.WindowSet = 120, 80, true
 	if err := c.save(); err != nil {
 		t.Fatal(err)
@@ -49,6 +50,9 @@ func TestConfigRoundTrip(t *testing.T) {
 	}
 	if len(got.PinnedEmoji) != 2 || got.PinnedEmoji[0] != "😀" {
 		t.Fatalf("pinned emoji: %v", got.PinnedEmoji)
+	}
+	if got.EmojiTone != "dark" {
+		t.Fatalf("emoji tone: %q", got.EmojiTone)
 	}
 }
 

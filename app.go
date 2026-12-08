@@ -94,6 +94,7 @@ type launcher struct {
 	volumeDraft   *ui.Signal[string]
 	emojiOpen     *ui.Signal[bool]
 	emojiCategory *ui.Signal[string]
+	emojiTone     *ui.Signal[string]
 	emojiChosen   *ui.Signal[string]
 	emojiHover    *ui.Signal[string]
 	emojiPinsRev  *ui.Signal[int]
@@ -167,6 +168,7 @@ func newLauncher(cfg *config, m paletteMetrics, lk *look, d mygo.Display) *launc
 		volumeDraft:    ui.NewSignal(""),
 		emojiOpen:      ui.NewSignal(false),
 		emojiCategory:  ui.NewSignal("all"),
+		emojiTone:      ui.NewSignal(normalizeEmojiTone(cfg.EmojiTone)),
 		emojiChosen:    ui.NewSignal(""),
 		emojiHover:     ui.NewSignal(""),
 		emojiPinsRev:   ui.NewSignal(0),
@@ -250,6 +252,15 @@ func (l *launcher) view() {
 			l.scroll.ScrollTo(0, 0)
 		}
 		l.input.Focus()
+	}, func(a, b string) bool { return a == b })
+
+	ui.WatchFunc(l.emojiTone.Get, func(tone, prev string) {
+		if tone == prev {
+			return
+		}
+		l.emojiHover.Set("")
+		l.cfg.EmojiTone = normalizeEmojiTone(tone)
+		_ = l.cfg.save()
 	}, func(a, b string) bool { return a == b })
 	ui.WatchFunc(l.sections.Get, func(secs, _ []launcherSection) {
 		flat := flatten(secs)
@@ -444,6 +455,7 @@ func (l *launcher) headerBar() {
 			l.keyCap("esc")
 		})
 		ui.Show(func() bool { return l.emojiOpen.Get() }, func() {
+			l.emojiToneSelect()
 			l.emojiCategorySelect()
 			l.keyCap("esc")
 		})

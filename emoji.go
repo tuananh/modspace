@@ -19,6 +19,65 @@ type emojiItem struct {
 	Keywords []string `json:"k"`
 	Category string   `json:"g"`
 	Subgroup string   `json:"s"`
+	// Tones holds the light, medium-light, medium, medium-dark and dark
+	// variants of the emoji, empty where it has none.
+	Tones []string `json:"t,omitempty"`
+}
+
+var emojiTones = []struct {
+	id    string
+	label string
+}{
+	{"default", "Default"},
+	{"light", "Light"},
+	{"medium-light", "Medium light"},
+	{"medium", "Medium"},
+	{"medium-dark", "Medium dark"},
+	{"dark", "Dark"},
+}
+
+func normalizeEmojiTone(id string) string {
+	for _, tone := range emojiTones {
+		if tone.id == id {
+			return id
+		}
+	}
+	return "default"
+}
+
+func emojiToneLabel(id string) string {
+	id = normalizeEmojiTone(id)
+	for _, tone := range emojiTones {
+		if tone.id == id {
+			return tone.label
+		}
+	}
+	return "Default"
+}
+
+func emojiToneIndex(id string) int {
+	switch normalizeEmojiTone(id) {
+	case "light":
+		return 0
+	case "medium-light":
+		return 1
+	case "medium":
+		return 2
+	case "medium-dark":
+		return 3
+	case "dark":
+		return 4
+	}
+	return -1
+}
+
+// display returns the emoji in tone, or its default presentation.
+func (e emojiItem) display(tone string) string {
+	i := emojiToneIndex(tone)
+	if i >= 0 && i < len(e.Tones) && e.Tones[i] != "" {
+		return e.Tones[i]
+	}
+	return e.Char
 }
 
 var emojiCategories = []struct {

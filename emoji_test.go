@@ -79,7 +79,7 @@ func TestEmojiView(t *testing.T) {
 	l, _, tt := testLauncher(t)
 	l.openEmoji()
 	tt.Frame()
-	if !tt.HasText("All categories") {
+	if !tt.HasText("All categories") || !tt.HasText("Tone: Default") {
 		t.Fatalf("emoji view: %v", tt.Texts())
 	}
 	l.emojiHover.Set("😀")
@@ -91,5 +91,48 @@ func TestEmojiView(t *testing.T) {
 	tt.Frame()
 	if !tt.HasText("grinning face") {
 		t.Fatalf("emoji grid did not render: %v", tt.Texts())
+	}
+}
+
+func TestEmojiTones(t *testing.T) {
+	item, ok := emojiFor("👍")
+	if !ok {
+		t.Fatal("thumbs up not found")
+	}
+	if got := item.display("default"); got != "👍" {
+		t.Fatalf("default = %q", got)
+	}
+	dark := item.display("dark")
+	if dark == "👍" || !strings.Contains(dark, "🏿") {
+		t.Fatalf("dark variant = %q", dark)
+	}
+	for _, tc := range []struct{ id, label string }{
+		{"default", "Default"},
+		{"medium-light", "Medium light"},
+		{"medium-dark", "Medium dark"},
+	} {
+		if got := emojiToneLabel(tc.id); got != tc.label {
+			t.Fatalf("label(%q) = %q, want %q", tc.id, got, tc.label)
+		}
+	}
+}
+
+func TestEmojiToneDropdown(t *testing.T) {
+	l, _, tt := testLauncher(t)
+	l.openEmoji()
+	tt.Frame()
+	if err := tt.Click("Skin tone"); err != nil {
+		t.Fatal(err)
+	}
+	tt.Frame()
+	if !tt.HasText("Medium light") {
+		t.Fatalf("tone options missing: %v", tt.Texts())
+	}
+	if err := tt.Click("Dark"); err != nil {
+		t.Fatal(err)
+	}
+	tt.Frame()
+	if got := l.emojiTone.Peek(); got != "dark" {
+		t.Fatalf("tone = %q, want dark", got)
 	}
 }
