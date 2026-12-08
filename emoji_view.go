@@ -231,13 +231,14 @@ func (l *launcher) emojiCategorySelect() {
 	m := l.metrics
 	sel := ui.SelectBase(l.emojiCategory)
 	sel.Trigger.Label("Emoji category").Style(
-		s.Width(m.v(132)), s.Height(m.v(26)),
+		s.Width(m.v(142)), s.Height(m.v(26)),
 		s.Padding(0, m.v(9)), s.Radius(m.v(13)),
 		s.Direction(s.Horizontal), s.Align(s.Center), s.Gap(m.v(5)),
 		s.Background(colors.controlFill),
 		s.Hover(s.Background(colors.controlHover)),
 		s.Cursor(s.CursorPointer), s.NoShrink(true),
 	).Children(func() {
+		ui.Icon(glyphGrid).Style(s.Width(m.v(14)), s.Height(m.v(14)), s.NoShrink(true), s.TextColor(colors.textTertiary))
 		ui.Text(func() string { return emojiCategoryLabel(l.emojiCategory.Get()) }).
 			Style(s.Grow(1), s.SingleLine(true), s.FontSize(m.v(12)), s.FontWeight(s.Medium), s.TextColor(colors.textSecondary))
 		ui.Icon(glyphChevronDown).Style(s.Width(m.v(13)), s.Height(m.v(13)), s.TextColor(colors.textTertiary))

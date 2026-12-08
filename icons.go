@@ -66,6 +66,7 @@ var (
 	glyphClose       = glyph(`<path d="M6 6l12 12"/><path d="M18 6 6 18"/>`)
 	glyphKeyboard    = glyph(`<rect x="2.5" y="6" width="19" height="12" rx="2.2"/><path d="M6.5 10h.01M10.5 10h.01M14.5 10h.01M18 10h.01M7 14h10"/>`)
 	glyphSmile       = glyph(`<circle cx="12" cy="12" r="8.5"/><path d="M8.5 14.5s1.4 2 3.5 2 3.5-2 3.5-2"/><path d="M9 9.5h.01M15 9.5h.01"/>`)
+	glyphGrid        = glyph(`<rect x="3.2" y="3.2" width="17.6" height="17.6" rx="3.2"/><rect x="6.9" y="6.9" width="2.2" height="2.2" rx=".6" fill="currentColor" stroke="none"/><rect x="10.9" y="6.9" width="2.2" height="2.2" rx=".6" fill="currentColor" stroke="none"/><rect x="14.9" y="6.9" width="2.2" height="2.2" rx=".6" fill="currentColor" stroke="none"/><rect x="6.9" y="10.9" width="2.2" height="2.2" rx=".6" fill="currentColor" stroke="none"/><rect x="10.9" y="10.9" width="2.2" height="2.2" rx=".6" fill="currentColor" stroke="none"/><rect x="14.9" y="10.9" width="2.2" height="2.2" rx=".6" fill="currentColor" stroke="none"/><rect x="6.9" y="14.9" width="2.2" height="2.2" rx=".6" fill="currentColor" stroke="none"/><rect x="10.9" y="14.9" width="2.2" height="2.2" rx=".6" fill="currentColor" stroke="none"/><rect x="14.9" y="14.9" width="2.2" height="2.2" rx=".6" fill="currentColor" stroke="none"/>`)
 	glyphPin         = glyph(`<path d="M9 4h6l-1 6 4 4H6l4-4z"/><path d="M12 14v6"/>`)
 )
 
