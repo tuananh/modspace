@@ -82,6 +82,13 @@ func TestEmojiView(t *testing.T) {
 	if !tt.HasText("All") {
 		t.Fatalf("emoji view: %v", tt.Texts())
 	}
+	l.emojiHover.Set("😀")
+	tt.Frame()
+	if !tt.HasText("grinning face") {
+		t.Fatalf("emoji hover name missing: %v", tt.Texts())
+	}
+	l.emojiHover.Set("")
+	tt.Frame()
 	if !tt.HasText("grinning face") {
 		t.Fatalf("emoji grid did not render: %v", tt.Texts())
 	}

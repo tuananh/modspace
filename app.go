@@ -95,6 +95,7 @@ type launcher struct {
 	emojiOpen     *ui.Signal[bool]
 	emojiCategory *ui.Signal[string]
 	emojiChosen   *ui.Signal[string]
+	emojiHover    *ui.Signal[string]
 	emojiPinsRev  *ui.Signal[int]
 	emojiMemo     *ui.Memo[emojiResults]
 	themeRev      *ui.Signal[int]
@@ -167,6 +168,7 @@ func newLauncher(cfg *config, m paletteMetrics, lk *look, d mygo.Display) *launc
 		emojiOpen:      ui.NewSignal(false),
 		emojiCategory:  ui.NewSignal("all"),
 		emojiChosen:    ui.NewSignal(""),
+		emojiHover:     ui.NewSignal(""),
 		emojiPinsRev:   ui.NewSignal(0),
 		emojiEls:       map[string]ui.Element{},
 		themeRev:       ui.NewSignal(0),
@@ -223,6 +225,7 @@ func (l *launcher) view() {
 		}
 		l.menu.Set(menuNone)
 		if l.emojiOpen.Peek() {
+			l.emojiHover.Set("")
 			l.landEmoji()
 			if l.scroll != nil {
 				l.scroll.ScrollTo(0, 0)
@@ -241,6 +244,7 @@ func (l *launcher) view() {
 			return
 		}
 		l.emojiChosen.Set("")
+		l.emojiHover.Set("")
 		l.landEmoji()
 		if l.scroll != nil {
 			l.scroll.ScrollTo(0, 0)
@@ -353,6 +357,7 @@ func (l *launcher) paletteContent() {
 	)
 	l.headerBar()
 	l.footerBar()
+	ui.Show(func() bool { return l.emojiOpen.Get() && l.emojiHover.Get() != "" }, l.emojiHoverPill)
 	l.overlays()
 }
 
@@ -1202,6 +1207,7 @@ func (l *launcher) show() {
 	l.panel.SetContentBounds(mygo.Rectangle{X: winX, Y: winY, Width: int(l.winW), Height: int(l.winH)})
 	l.measureFrameOffset(winX, winY)
 	l.emojiOpen.Set(false)
+	l.emojiHover.Set("")
 	l.emojiCategory.Set("all")
 	l.query.Set("")
 	l.menu.Set(menuNone)
@@ -1235,6 +1241,7 @@ func (l *launcher) hide() {
 	l.pending.Set(nil)
 	l.volumeOpen.Set(false)
 	l.emojiOpen.Set(false)
+	l.emojiHover.Set("")
 	l.saveWindowPosition()
 	if l.panel != nil {
 		l.panel.Hide()

@@ -12,6 +12,7 @@ import (
 // openEmoji opens the picker with an empty query.
 func (l *launcher) openEmoji() {
 	l.emojiOpen.Set(true)
+	l.emojiHover.Set("")
 	l.emojiCategory.Set("all")
 	l.query.Set("")
 	l.landEmoji()
@@ -23,6 +24,7 @@ func (l *launcher) openEmoji() {
 // after the colon as the filter.
 func (l *launcher) openEmojiQuery(q string) {
 	l.emojiOpen.Set(true)
+	l.emojiHover.Set("")
 	l.emojiCategory.Set("all")
 	l.query.Set(q)
 	l.landEmoji()
@@ -32,6 +34,7 @@ func (l *launcher) openEmojiQuery(q string) {
 
 func (l *launcher) closeEmoji() {
 	l.emojiOpen.Set(false)
+	l.emojiHover.Set("")
 	l.query.Set("")
 	l.emojiCategory.Set("all")
 	l.land()
@@ -219,6 +222,34 @@ func (l *launcher) emojiCategorySelect() {
 	})
 }
 
+// emojiHoverPill shows the hovered emoji's name without taking grid space.
+func (l *launcher) emojiHoverPill() {
+	ui.Dynamic(func() {
+		item, ok := emojiFor(l.emojiHover.Get())
+		if !ok {
+			return
+		}
+		m := l.metrics
+		ui.Box().Style(
+			s.Position(s.Absolute), s.Left(0), s.Right(0),
+			s.Bottom(m.footerHeight+m.footerInset+m.v(8)),
+			s.Height(m.v(26)),
+			s.Align(s.Center), s.Justify(s.Center),
+		).IgnoreInput(true).Children(func() {
+			ui.Row().Style(
+				s.Height(m.v(26)), s.Padding(0, m.v(12)), s.Radius(m.v(13)),
+				s.Background(colors.menu),
+				s.BorderWidth(m.v(1)), s.BorderColor(colors.menuBorder),
+				s.Shadow(s.BoxShadow{Y: m.v(4), Blur: m.v(14), Color: colors.shadow}),
+				s.Align(s.Center), s.Gap(m.v(8)),
+			).Children(func() {
+				ui.Text(item.Char).Style(s.FontSize(m.v(16)), s.SingleLine(true))
+				ui.Text(item.Name).Style(s.FontSize(m.v(12)), s.TextColor(colors.textSecondary), s.SingleLine(true))
+			})
+		})
+	})
+}
+
 // emojiContent draws the pinned row and responsive grid.
 func (l *launcher) emojiContent() {
 	m := l.metrics
@@ -288,10 +319,18 @@ func (l *launcher) emojiCell(item emojiItem, pinned bool) {
 			s.BorderWidth(m.v(1.5)), s.BorderColor(colors.accent),
 		),
 		s.When(pinned, s.BorderWidth(m.v(1)), s.BorderColor(colors.accent)),
-	).Role(ui.RoleButton).Label(item.Name).Tooltip(item.Name).OnClick(func() {
-		l.emojiChosen.Set(item.Char)
-		l.copyChosenEmoji()
-	}).Children(func() {
+	).Role(ui.RoleButton).Label(item.Name).
+		OnHover(func(in bool) {
+			if in {
+				l.emojiHover.Set(item.Char)
+			} else if l.emojiHover.Peek() == item.Char {
+				l.emojiHover.Set("")
+			}
+		}).
+		OnClick(func() {
+			l.emojiChosen.Set(item.Char)
+			l.copyChosenEmoji()
+		}).Children(func() {
 		ui.Text(item.Char).Style(s.FontSize(m.v(34)), s.SingleLine(true))
 		if pinned {
 			ui.Box().Style(
