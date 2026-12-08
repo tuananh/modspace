@@ -155,3 +155,25 @@ func TestEmojiArrowNavigation(t *testing.T) {
 		t.Fatalf("Left returned to %q, want %q", got, first)
 	}
 }
+
+func TestEmojiPinnedNavigation(t *testing.T) {
+	l, cfg, _ := testLauncher(t)
+	cfg.PinnedEmoji = []string{"😀"}
+	l.emojiPinsRev.Update(func(n int) int { return n + 1 })
+	l.openEmoji()
+	if got := l.emojiChosen.Peek(); got != "😀" {
+		t.Fatalf("pinned selection = %q", got)
+	}
+	l.moveEmoji(0, 1)
+	res := l.emojiResults()
+	if len(res.rest) == 0 {
+		t.Fatal("no rest emoji")
+	}
+	if got := l.emojiChosen.Peek(); got != res.rest[0].Char {
+		t.Fatalf("Down from pinned selected %q, want first rest %q", got, res.rest[0].Char)
+	}
+	l.moveEmoji(0, -1)
+	if got := l.emojiChosen.Peek(); got != "😀" {
+		t.Fatalf("Up from first rest selected %q, want pinned 😀", got)
+	}
+}

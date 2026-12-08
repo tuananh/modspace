@@ -112,7 +112,39 @@ func (l *launcher) moveEmoji(dx, dy int) {
 		idx += dx
 	} else {
 		cols, _ := l.emojiGrid()
-		idx += dy * cols
+		res := l.emojiResults()
+		pinned := len(res.pinned)
+		if idx < pinned {
+			// Pinned is its own grid section. Down from its last row
+			// moves to the start of the next section, not a full row
+			// into the middle of the rest grid.
+			if dy > 0 {
+				if idx+dy*cols < pinned {
+					idx += dy * cols
+				} else if len(res.rest) > 0 {
+					idx = pinned + min(idx%cols, len(res.rest)-1)
+				} else {
+					idx = min(idx+dy*cols, pinned-1)
+				}
+			} else {
+				idx = max(0, idx+dy*cols)
+			}
+		} else {
+			restIdx := idx - pinned
+			target := restIdx + dy*cols
+			switch {
+			case target >= 0 && target < len(res.rest):
+				idx = pinned + target
+			case target < 0 && pinned > 0:
+				// Up from the first rest row enters the last pinned row.
+				lastStart := ((pinned - 1) / cols) * cols
+				idx = lastStart + min(restIdx%cols, pinned-1-lastStart)
+			case target < 0:
+				idx = 0
+			default:
+				idx = len(flat) - 1
+			}
+		}
 	}
 	idx = max(0, min(idx, len(flat)-1))
 	item := flat[idx]
