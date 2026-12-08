@@ -17,6 +17,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/egoist/mygo"
+	"github.com/egoist/mygo/transfer"
 	"github.com/egoist/mygo/ui"
 )
 
@@ -394,19 +395,56 @@ func (l *launcher) loadClips() {
 	l.clips = loadClipHistory()
 }
 
+// readClipboardPNG reads the PNG representation directly first. GDK's
+// texture conversion can refuse some external owners, notably Firefox,
+// even while the clipboard advertises image/png.
+func readClipboardPNG() []byte {
+	if data, err := mygo.Clipboard.Read(transfer.PNG); err == nil {
+		if png, err := data.Read(transfer.PNG); err == nil && len(png) > 0 {
+			if _, _, err := image.DecodeConfig(bytes.NewReader(png)); err == nil {
+				return png
+			}
+		}
+	}
+	if png := mygo.Clipboard.ReadImage(); len(png) > 0 {
+		if _, _, err := image.DecodeConfig(bytes.NewReader(png)); err == nil {
+			return png
+		}
+	}
+	return nil
+}
+
+// clipboardChanged coalesces the clipboard's several notifications into
+// one read, so an image is not captured once per advertised target.
+func (l *launcher) clipboardChanged() {
+	if l.clipPending {
+		return
+	}
+	l.clipPending = true
+	l.after(150*time.Millisecond, func() {
+		l.clipPending = false
+		l.captureClipboard()
+	})
+}
+
 func (l *launcher) captureClipboard() {
 	files, _ := mygo.Clipboard.ReadFiles()
-	text := mygo.Clipboard.ReadText()
 	var item clipItem
 	var ok bool
 	var imageData []byte
-	if len(files) == 0 && strings.TrimSpace(text) == "" {
-		imageData = mygo.Clipboard.ReadImage()
-		if len(imageData) == 0 {
+	if len(files) == 0 {
+		// Prefer an image representation when the owner provides one.
+		// Firefox may also offer text/html, but Copy Image is an image.
+		imageData = readClipboardPNG()
+		if len(imageData) > 0 {
+			item, ok = makeImageClip(imageData, l.now())
+		}
+	}
+	if !ok {
+		text := mygo.Clipboard.ReadText()
+		if len(files) == 0 && strings.TrimSpace(text) == "" {
 			return
 		}
-		item, ok = makeImageClip(imageData, l.now())
-	} else {
 		item, ok = makeClipItem(text, files, l.now())
 	}
 	if !ok {

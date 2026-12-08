@@ -115,6 +115,7 @@ type launcher struct {
 	clipEls          map[string]ui.Element
 	clipImageCache   map[string]*ui.Bitmap
 	clips            []clipItem
+	clipPending      bool
 	clipWatchOff     func()
 	lastClipboardKey string
 	lastClipboardAt  time.Time
@@ -1580,7 +1581,7 @@ func (l *launcher) ready() {
 	}
 	l.registerShortcut()
 	l.setUpTray()
-	l.clipWatchOff = mygo.Clipboard.OnChanged(l.captureClipboard)
+	l.clipWatchOff = mygo.Clipboard.OnChanged(l.clipboardChanged)
 	if !primed || !cacheFresh || missingIcons {
 		l.reloadApps(false)
 	}
