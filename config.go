@@ -37,10 +37,11 @@ type config struct {
 	PinnedEmoji []string `json:"pinnedEmoji,omitempty"`
 	// AI settings for the Quick AI view. The key is stored locally with the
 	// rest of the config, which is written mode 0600.
-	AIKey       string `json:"aiKey,omitempty"`
-	AIBaseURL   string `json:"aiBaseURL,omitempty"`
-	AIModel     string `json:"aiModel,omitempty"`
-	AIReasoning string `json:"aiReasoning,omitempty"`
+	AIKey       string   `json:"aiKey,omitempty"`
+	AIBaseURL   string   `json:"aiBaseURL,omitempty"`
+	AIModel     string   `json:"aiModel,omitempty"`
+	AIModels    []string `json:"aiModels,omitempty"`
+	AIReasoning string   `json:"aiReasoning,omitempty"`
 	// EmojiTone is the default skin tone: default, light, medium-light,
 	// medium, medium-dark or dark.
 	EmojiTone string `json:"emojiTone,omitempty"`

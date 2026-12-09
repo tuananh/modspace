@@ -65,7 +65,23 @@ func aiReasoning(cfg *config) string {
 	}
 }
 
-var aiModelChoices = []string{"gpt-4o-mini", "gpt-4.1-mini", "gpt-4.1", "o4-mini"}
+func aiModelList(cfg *config) []string {
+	seen := map[string]bool{}
+	var out []string
+	add := func(id string) {
+		id = strings.TrimSpace(id)
+		if id == "" || seen[id] {
+			return
+		}
+		seen[id] = true
+		out = append(out, id)
+	}
+	add(aiModel(cfg))
+	for _, id := range cfg.AIModels {
+		add(id)
+	}
+	return out
+}
 
 func aiReasoningSupported(model string) bool {
 	m := strings.ToLower(model)
@@ -166,6 +182,77 @@ func streamAI(ctx context.Context, cfg *config, messages []aiMessage, onDelta fu
 		}
 	}
 	return scanner.Err()
+}
+
+// fetchAIModels reads the endpoint's OpenAI-compatible /models response.
+func fetchAIModels(ctx context.Context, base, key string) ([]string, error) {
+	key = strings.TrimSpace(key)
+	if key == "" {
+		return nil, errors.New("add an API key first")
+	}
+	endpoint := strings.TrimRight(strings.TrimSpace(base), "/")
+	if endpoint == "" {
+		endpoint = defaultAIBaseURL
+	}
+	if strings.HasSuffix(endpoint, "/chat/completions") {
+		endpoint = strings.TrimSuffix(endpoint, "/chat/completions")
+	}
+	endpoint += "/models"
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, endpoint, nil)
+	if err != nil {
+		return nil, err
+	}
+	req.Header.Set("Authorization", "Bearer "+key)
+	req.Header.Set("Accept", "application/json")
+	client := &http.Client{Timeout: 20 * time.Second}
+	res, err := client.Do(req)
+	if err != nil {
+		return nil, err
+	}
+	defer res.Body.Close()
+	if res.StatusCode < 200 || res.StatusCode >= 300 {
+		b, _ := io.ReadAll(io.LimitReader(res.Body, 4096))
+		return nil, fmt.Errorf("model list failed (%d): %s", res.StatusCode, strings.TrimSpace(string(b)))
+	}
+	var payload struct {
+		Data []struct {
+			ID string `json:"id"`
+		} `json:"data"`
+		Models []string `json:"models"`
+	}
+	if err := json.NewDecoder(io.LimitReader(res.Body, 2<<20)).Decode(&payload); err != nil {
+		return nil, err
+	}
+	seen := map[string]bool{}
+	var out []string
+	add := func(id string) {
+		id = strings.TrimSpace(id)
+		if id == "" || seen[id] || !aiModelLikelyChat(id) {
+			return
+		}
+		seen[id] = true
+		out = append(out, id)
+	}
+	for _, m := range payload.Data {
+		add(m.ID)
+	}
+	for _, id := range payload.Models {
+		add(id)
+	}
+	if len(out) == 0 {
+		return nil, errors.New("the endpoint returned no chat models")
+	}
+	return out, nil
+}
+
+func aiModelLikelyChat(id string) bool {
+	l := strings.ToLower(id)
+	for _, bad := range []string{"embedding", "whisper", "tts", "dall-e", "moderation", "audio"} {
+		if strings.Contains(l, bad) {
+			return false
+		}
+	}
+	return true
 }
 
 func aiChatsPath() (string, error) {

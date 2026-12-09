@@ -178,7 +178,7 @@ func TestViewSettingsWindow(t *testing.T) {
 		t.Fatal(err)
 	}
 	tt.Frame()
-	if !tt.HasText("API key") || !tt.HasText("Base URL") || !tt.HasText("Default model") {
+	if !tt.HasText("API key") || !tt.HasText("Endpoint") || !tt.HasText("Default model") || !tt.HasText("Load Models") {
 		t.Fatalf("no AI settings: %v", tt.Texts())
 	}
 }

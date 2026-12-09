@@ -327,17 +327,8 @@ func (l *launcher) aiModelSelect(m paletteMetrics) {
 			s.BorderWidth(m.v(1)), s.BorderColor(colors.menuBorder),
 			s.Shadow(s.BoxShadow{Y: m.v(8), Blur: m.v(24), Color: colors.shadow}),
 		)
-		choices := append([]string(nil), aiModelChoices...)
+		choices := aiModelList(l.cfg)
 		current := choice.Peek()
-		found := false
-		for _, c := range choices {
-			if c == current {
-				found = true
-			}
-		}
-		if !found && current != "" {
-			choices = append([]string{current}, choices...)
-		}
 		for _, name := range choices {
 			item := sel.Item(name).Label(name).Style(
 				s.Height(m.v(30)), s.Width(s.Fill), s.Padding(0, m.v(8)), s.Radius(m.v(7)),

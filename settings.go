@@ -1,7 +1,9 @@
 package main
 
 import (
+	"context"
 	"fmt"
+	"slices"
 	"strings"
 	"time"
 
@@ -261,10 +263,10 @@ func (l *launcher) settingsAI(m paletteMetrics) {
 	key := ui.NewSignal(l.cfg.AIKey)
 	endpoint := ui.NewSignal(aiBaseURL(l.cfg))
 	model := ui.NewSignal(aiModel(l.cfg))
+	status := ui.NewSignal("")
 	save := func() {
 		l.cfg.AIKey = strings.TrimSpace(key.Peek())
 		l.cfg.AIBaseURL = strings.TrimSpace(endpoint.Peek())
-		l.cfg.AIModel = strings.TrimSpace(model.Peek())
 		_ = l.cfg.save()
 	}
 	field := func(sig *ui.Signal[string], password bool, placeholder string) {
@@ -280,21 +282,104 @@ func (l *launcher) settingsAI(m paletteMetrics) {
 			in.Password(true)
 		}
 	}
+	ui.Watch(model.Get, func(id, prev string) {
+		if id == prev {
+			return
+		}
+		l.cfg.AIModel = id
+		_ = l.cfg.save()
+	})
 	ui.Column().Style(s.Width(s.Fill), s.Gap(m.v(14))).Children(func() {
 		settingsCard(m, "Connection", func() {
 			settingsRow(m, "API key", "Stored only in ~/.config/modspace/config.json (mode 0600).", func() {
 				field(key, true, "sk-…")
 			})
-			settingsRow(m, "Base URL", "Any OpenAI-compatible /chat/completions endpoint.", func() {
+			settingsRow(m, "Endpoint", "Any OpenAI-compatible API base URL.", func() {
 				field(endpoint, false, defaultAIBaseURL)
 			})
-			settingsRow(m, "Default model", "Used by Quick AI unless changed in the chat header.", func() {
-				field(model, false, defaultAIModel)
+			settingsRow(m, "Default model", "Models are fetched from the endpoint and remembered.", func() {
+				ui.Row().Style(s.Align(s.Center), s.Gap(m.v(8))).Children(func() {
+					sel := ui.SelectBase(model)
+					sel.Trigger.Label("Default model").Style(
+						s.Width(m.v(210)), s.Height(m.v(30)), s.Padding(0, m.v(10)),
+						s.Radius(m.v(7)), s.Direction(s.Horizontal), s.Align(s.Center), s.Gap(m.v(6)),
+						s.Background(colors.controlFill), s.Hover(s.Background(colors.controlHover)),
+						s.BorderWidth(m.v(1)), s.BorderColor(colors.borderSoft),
+						s.Cursor(s.CursorPointer),
+					).Children(func() {
+						ui.Text(func() string { return model.Get() }).Style(
+							s.Grow(1), s.SingleLine(true), s.FontSize(m.v(12.5)), s.TextColor(colors.textPrimary),
+						)
+						ui.Icon(glyphChevronDown).Style(s.Width(m.v(13)), s.Height(m.v(13)), s.TextColor(colors.textTertiary))
+					})
+					sel.Popup(func(panel ui.Element) {
+						panel.Style(
+							s.Background(colors.menu), s.Padding(m.v(6)), s.Radius(m.v(12)),
+							s.BorderWidth(m.v(1)), s.BorderColor(colors.menuBorder),
+							s.Shadow(s.BoxShadow{Y: m.v(8), Blur: m.v(24), Color: colors.shadow}),
+						)
+						current := model.Peek()
+						for _, name := range aiModelList(l.cfg) {
+							item := sel.Item(name).Label(name).Style(
+								s.Height(m.v(30)), s.Width(s.Fill), s.Padding(0, m.v(8)), s.Radius(m.v(7)),
+								s.Direction(s.Horizontal), s.Align(s.Center), s.Gap(m.v(8)),
+								s.Hover(s.Background(colors.controlFill)),
+							)
+							item.Children(func() {
+								ui.Text(name).Style(s.Grow(1), s.FontSize(m.v(12.5)), s.TextColor(colors.textPrimary), s.SingleLine(true))
+								if name == current {
+									ui.Icon(glyphCheck).Style(s.Width(m.v(14)), s.Height(m.v(14)), s.TextColor(colors.success))
+								}
+							})
+						}
+					})
+					settingsButton(m, "Load Models", func() {
+						save()
+						l.loadAIModels(status, model)
+					})
+				})
 			})
+			ui.Text(func() string { return status.Get() }).Style(
+				s.FontSize(m.v(11.5)), s.TextColor(colors.textTertiary), s.MinHeight(m.v(16)),
+			).Label("AI model status")
 		})
 		ui.Text("Quick AI sends the conversation text and API key only to this endpoint. Chat history stays on this device.").
 			Style(s.FontSize(m.v(11)), s.TextColor(colors.textTertiary), s.LineHeight(1.4))
 	})
+}
+
+func (l *launcher) settingsPost(fn func()) {
+	if l.settings == nil {
+		return
+	}
+	l.settings.Update(fn)
+}
+
+func (l *launcher) loadAIModels(status *ui.Signal[string], model *ui.Signal[string]) {
+	if strings.TrimSpace(l.cfg.AIKey) == "" {
+		status.Set("Add an API key first.")
+		return
+	}
+	status.Set("Loading models…")
+	key, base := l.cfg.AIKey, aiBaseURL(l.cfg)
+	go func() {
+		ctx, cancel := context.WithTimeout(context.Background(), 25*time.Second)
+		defer cancel()
+		models, err := fetchAIModels(ctx, base, key)
+		l.settingsPost(func() {
+			if err != nil {
+				status.Set(err.Error())
+				return
+			}
+			l.cfg.AIModels = append([]string(nil), models...)
+			if !slices.Contains(models, model.Peek()) {
+				model.Set(models[0])
+				l.cfg.AIModel = models[0]
+			}
+			_ = l.cfg.save()
+			status.Set(fmt.Sprintf("%d models loaded and saved", len(models)))
+		})
+	}()
 }
 
 func (l *launcher) settingsApplications(m paletteMetrics) {

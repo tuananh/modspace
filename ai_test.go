@@ -161,3 +161,23 @@ func TestAIActionMenu(t *testing.T) {
 		t.Fatal("unwanted continue action")
 	}
 }
+
+func TestFetchAIModels(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path != "/v1/models" {
+			t.Errorf("path = %s", r.URL.Path)
+		}
+		if r.Header.Get("Authorization") != "Bearer k" {
+			t.Errorf("auth = %q", r.Header.Get("Authorization"))
+		}
+		fmt.Fprint(w, `{"data":[{"id":"gpt-4o-mini"},{"id":"text-embedding-3-small"},{"id":"o4-mini"},{"id":"gpt-4o-mini"}]}`)
+	}))
+	defer srv.Close()
+	models, err := fetchAIModels(context.Background(), srv.URL+"/v1", "k")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(models) != 2 || models[0] != "gpt-4o-mini" || models[1] != "o4-mini" {
+		t.Fatalf("models = %v", models)
+	}
+}

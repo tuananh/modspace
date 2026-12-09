@@ -93,9 +93,10 @@ Change the shortcut in **Preferences → Show modspace**.
 Type a question and choose **Quick AI**, or launch it directly with
 `modspace --view ai`.
 
-Configure an API key in **Preferences → AI**. Quick AI speaks the
-OpenAI-compatible chat-completions protocol, so you can point the base URL at
-another compatible endpoint if you prefer.
+Configure an API key and endpoint in **Preferences → AI**. Quick AI speaks the
+OpenAI-compatible chat-completions protocol. **Load Models** fetches the
+endpoint's model list and saves it locally, so the model picker stays populated
+between launches.
 
 <p align="center">
   <img src="docs/ai.png" width="60%" alt="Quick AI" />
