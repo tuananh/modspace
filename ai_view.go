@@ -82,6 +82,24 @@ func (l *launcher) newAIChat() {
 	l.scrollAI()
 }
 
+func aiDotFrames() []ui.Keyframe {
+	return []ui.Keyframe{
+		{At: 0, Value: 0.25},
+		{At: 220 * time.Millisecond, Value: 1, Ease: ui.EaseOut},
+		{At: 650 * time.Millisecond, Value: 0.25, Ease: ui.EaseInOut},
+	}
+}
+
+func (l *launcher) setAIThinking(busy bool) {
+	for i, dot := range l.aiDots {
+		if busy {
+			dot.Play(aiDotFrames(), ui.KeyframeOptions{Repeat: ui.RepeatForever, Delay: time.Duration(i) * 110 * time.Millisecond})
+		} else {
+			dot.Stop()
+		}
+	}
+}
+
 func (l *launcher) closeAIState() {
 	l.stopAI()
 	l.aiOpen.Set(false)
@@ -441,7 +459,25 @@ func (l *launcher) aiChatBody(m paletteMetrics) {
 				content = "…"
 			}
 			ui.Row().Style(s.Width(s.Fill), s.Gap(m.v(8)), s.Align(s.Start)).Children(func() {
-				l.iconTile(glyphSpark, tintPurple, m.v(24))
+				ui.Box().Style(s.MarginTop(m.v(5))).Children(func() {
+					l.iconTile(glyphSpark, tintPurple, m.v(32))
+				})
+				if content == "" && l.aiBusy.Get() {
+					ui.Row().Style(
+						s.Height(m.v(40)), s.Padding(0, m.v(15)),
+						s.Radius(m.v(12)), s.Background(colors.menu),
+						s.BorderWidth(m.v(1)), s.BorderColor(colors.borderSoft),
+						s.Align(s.Center), s.Gap(m.v(5)),
+					).Children(func() {
+						for _, dot := range l.aiDots {
+							ui.Box().Style(
+								s.Width(m.v(5)), s.Height(m.v(5)), s.Radius(m.v(3)),
+								s.Background(colors.textSecondary), ui.LiveOpacity(dot),
+							)
+						}
+					})
+					return
+				}
 				ui.Text(content).Style(
 					s.MaxWidth(m.v(590)), s.Padding(m.v(11), m.v(14)),
 					s.Radius(m.v(12)), s.Background(colors.menu),
