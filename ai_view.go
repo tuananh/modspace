@@ -439,9 +439,6 @@ func (l *launcher) aiChatBody(m paletteMetrics) {
 				continue
 			}
 			content := msg.Content
-			if content == "" && l.aiBusy.Get() {
-				content = "…"
-			}
 			ui.Row().Style(s.Width(s.Fill), s.Gap(m.v(8)), s.Align(s.Start)).Children(func() {
 				ui.Box().Style(s.MarginTop(m.v(5))).Children(func() {
 					l.iconTile(glyphSpark, tintPurple, m.v(32))
@@ -453,10 +450,9 @@ func (l *launcher) aiChatBody(m paletteMetrics) {
 						s.BorderWidth(m.v(1)), s.BorderColor(colors.borderSoft),
 						s.Align(s.Center), s.Gap(m.v(5)),
 					).Children(func() {
-						loading.BouncingDots(loading.Options{
-							Size:  m.v(14),
-							Color: colors.textSecondary,
-						}).Label("AI is thinking")
+						loading.BouncingDots(loading.Options{Size: m.v(18)}).
+							Style(s.Width(m.v(22)), s.Height(m.v(18))).
+							Label("AI is thinking")
 					})
 					return
 				}
