@@ -417,43 +417,45 @@ func (l *launcher) aiReasoningSelect(m paletteMetrics) {
 
 func (l *launcher) aiChatBody(m paletteMetrics) {
 	msgs := l.aiMessages.Get()
-	if len(msgs) == 0 {
-		ui.Column().Style(s.Gap(m.v(8)), s.Padding(m.v(10), m.v(4))).Children(func() {
-			ui.Text("Ask anything.").Style(s.FontSize(m.v(18)), s.FontWeight(s.Medium), s.TextColor(colors.textPrimary))
-			ui.Text("Quick AI answers with the model and endpoint configured in Preferences → AI.").
-				Style(s.FontSize(m.v(12.5)), s.TextColor(colors.textTertiary), s.LineHeight(1.5))
-		})
-	}
-	for _, msg := range msgs {
-		if msg.Role == "user" {
-			ui.Row().Style(s.Justify(s.End), s.Width(s.Fill)).Children(func() {
-				ui.Text(msg.Content).Style(
-					s.MaxWidth(m.v(560)), s.Padding(m.v(9), m.v(13)),
-					s.Radius(m.v(12)), s.Background(colors.controlFill),
-					s.FontSize(m.v(13)), s.LineHeight(1.45), s.TextColor(colors.textPrimary),
+	ui.Column().Style(s.Width(s.Fill), s.Gap(m.v(18))).Children(func() {
+		if len(msgs) == 0 {
+			ui.Column().Style(s.Gap(m.v(8)), s.Padding(m.v(10), m.v(4))).Children(func() {
+				ui.Text("Ask anything.").Style(s.FontSize(m.v(18)), s.FontWeight(s.Medium), s.TextColor(colors.textPrimary))
+				ui.Text("Quick AI answers with the model and endpoint configured in Preferences → AI.").
+					Style(s.FontSize(m.v(12.5)), s.TextColor(colors.textTertiary), s.LineHeight(1.5))
+			})
+		}
+		for _, msg := range msgs {
+			if msg.Role == "user" {
+				ui.Row().Style(s.Justify(s.End), s.Width(s.Fill)).Children(func() {
+					ui.Text(msg.Content).Style(
+						s.MaxWidth(m.v(560)), s.Padding(m.v(9), m.v(13)),
+						s.Radius(m.v(12)), s.Background(colors.controlFill),
+						s.FontSize(m.v(13)), s.LineHeight(1.45), s.TextColor(colors.textPrimary),
+					)
+				})
+				continue
+			}
+			content := msg.Content
+			if content == "" && l.aiBusy.Get() {
+				content = "…"
+			}
+			ui.Row().Style(s.Width(s.Fill), s.Gap(m.v(8)), s.Align(s.Start)).Children(func() {
+				l.iconTile(glyphSpark, tintPurple, m.v(24))
+				ui.Text(content).Style(
+					s.MaxWidth(m.v(590)), s.Padding(m.v(11), m.v(14)),
+					s.Radius(m.v(12)), s.Background(colors.menu),
+					s.BorderWidth(m.v(1)), s.BorderColor(colors.borderSoft),
+					s.FontSize(m.v(13.5)), s.LineHeight(1.55),
+					s.TextColor(colors.textPrimary),
 				)
 			})
-			continue
 		}
-		content := msg.Content
-		if content == "" && l.aiBusy.Get() {
-			content = "…"
+		if errText := l.aiError.Get(); errText != "" {
+			ui.Text(errText).Style(s.FontSize(m.v(12)), s.TextColor(colors.danger), s.LineHeight(1.4))
 		}
-		ui.Row().Style(s.Width(s.Fill)).Children(func() {
-			ui.Text(content).Style(
-				s.MaxWidth(m.v(620)), s.Padding(m.v(9), m.v(13)),
-				s.Radius(m.v(12)), s.Background(colors.card),
-				s.BorderWidth(m.v(1)), s.BorderColor(colors.borderSoft),
-				s.FontSize(m.v(13.5)), s.LineHeight(1.55),
-				s.TextColor(colors.textPrimary),
-			)
-		})
-	}
-	if errText := l.aiError.Get(); errText != "" {
-		ui.Text(errText).Style(s.FontSize(m.v(12)), s.TextColor(colors.danger), s.LineHeight(1.4))
-	}
+	})
 }
-
 func (l *launcher) aiHistoryBody(m paletteMetrics) {
 	ui.Column().Style(s.Width(s.Fill), s.Gap(m.v(8))).Children(func() {
 		ui.Text("Chat History").Style(s.FontSize(m.v(17)), s.FontWeight(s.Bold), s.TextColor(colors.textPrimary))
