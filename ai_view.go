@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"github.com/egoist/mygo"
+	"github.com/egoist/mygo/plugins/loading"
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/egoist/mygo/ui/markdown"
@@ -81,24 +82,6 @@ func (l *launcher) newAIChat() {
 	l.query.Set("")
 	l.focusAI()
 	l.scrollAI()
-}
-
-func aiDotFrames() []ui.Keyframe {
-	return []ui.Keyframe{
-		{At: 0, Value: 0.25},
-		{At: 220 * time.Millisecond, Value: 1, Ease: ui.EaseOut},
-		{At: 650 * time.Millisecond, Value: 0.25, Ease: ui.EaseInOut},
-	}
-}
-
-func (l *launcher) setAIThinking(busy bool) {
-	for i, dot := range l.aiDots {
-		if busy {
-			dot.Play(aiDotFrames(), ui.KeyframeOptions{Repeat: ui.RepeatForever, Delay: time.Duration(i) * 110 * time.Millisecond})
-		} else {
-			dot.Stop()
-		}
-	}
 }
 
 func (l *launcher) closeAIState() {
@@ -470,12 +453,10 @@ func (l *launcher) aiChatBody(m paletteMetrics) {
 						s.BorderWidth(m.v(1)), s.BorderColor(colors.borderSoft),
 						s.Align(s.Center), s.Gap(m.v(5)),
 					).Children(func() {
-						for _, dot := range l.aiDots {
-							ui.Box().Style(
-								s.Width(m.v(5)), s.Height(m.v(5)), s.Radius(m.v(3)),
-								s.Background(colors.textSecondary), ui.LiveOpacity(dot),
-							)
-						}
+						loading.BouncingDots(loading.Options{
+							Size:  m.v(14),
+							Color: colors.textSecondary,
+						}).Label("AI is thinking")
 					})
 					return
 				}

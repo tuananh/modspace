@@ -118,7 +118,6 @@ type launcher struct {
 	aiCancel      context.CancelFunc
 	aiInput       ui.Element
 	aiScroll      *ui.ScrollState
-	aiDots        []*ui.Animated
 	aiMarkdown    markdown.Options
 	aiStream      func(context.Context, *config, []aiMessage, func(string)) error
 	themeRev      *ui.Signal[int]
@@ -278,20 +277,6 @@ func (l *launcher) view() {
 	}, emojiResultsEqual)
 	l.scroll = ui.NewScrollState()
 	l.aiScroll = ui.NewScrollState()
-	l.aiDots = []*ui.Animated{
-		ui.Keyframes(aiDotFrames(), ui.KeyframeOptions{Repeat: ui.RepeatForever}),
-		ui.Keyframes(aiDotFrames(), ui.KeyframeOptions{Repeat: ui.RepeatForever, Delay: 110 * time.Millisecond}),
-		ui.Keyframes(aiDotFrames(), ui.KeyframeOptions{Repeat: ui.RepeatForever, Delay: 220 * time.Millisecond}),
-	}
-	for _, dot := range l.aiDots {
-		dot.Stop()
-	}
-	ui.Watch(l.aiBusy.Get, func(busy, prev bool) {
-		if busy == prev {
-			return
-		}
-		l.setAIThinking(busy)
-	})
 
 	ui.WatchFunc(l.query.Get, func(q, prev string) {
 		if q == prev {
