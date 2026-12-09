@@ -135,7 +135,7 @@ func (l *launcher) settingsView() {
 					l.glassSelect(m)
 				})
 				settingsRow(m, "Renderer", "GPU by default; CPU uses less memory. Applies after restart.", func() {
-					l.rendererSelect(m, status)
+					l.rendererSelect(m)
 				})
 			})
 
@@ -322,7 +322,7 @@ func (l *launcher) glassSelect(m paletteMetrics) {
 
 // rendererSelect is the GPU / CPU renderer dropdown. The renderer is chosen
 // before GTK starts, so a change takes effect when modspace restarts.
-func (l *launcher) rendererSelect(m paletteMetrics, status *ui.Signal[string]) {
+func (l *launcher) rendererSelect(m paletteMetrics) {
 	choice := ui.NewSignal(parseRenderer(l.cfg.Renderer))
 	sel := ui.SelectBase(choice)
 	sel.Trigger.Label("Renderer").Style(
@@ -358,13 +358,14 @@ func (l *launcher) rendererSelect(m paletteMetrics, status *ui.Signal[string]) {
 			})
 		}
 	})
-	ui.Watch(choice.Get, func(id, prev string) {
-		if id == prev {
+	ui.Watch(choice.Get, func(id, _ string) {
+		mode := parseRenderer(id)
+		if mode == parseRenderer(l.cfg.Renderer) {
 			return
 		}
-		l.cfg.Renderer = parseRenderer(id)
+		l.cfg.Renderer = mode
 		_ = l.cfg.save()
-		status.Set("Restart modspace to apply the renderer.")
+		l.showToast("Restart modspace to apply the renderer.", toastPlain)
 	})
 }
 

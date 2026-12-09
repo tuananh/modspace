@@ -1,6 +1,7 @@
 package main
 
 import (
+	"strings"
 	"testing"
 
 	s "github.com/egoist/mygo/style"
@@ -79,6 +80,11 @@ func TestViewThemePicker(t *testing.T) {
 	}
 	if !tt.HasText("Renderer") {
 		t.Fatalf("no renderer setting: %v", tt.Texts())
+	}
+	for _, text := range tt.Texts() {
+		if strings.Contains(text, "Restart modspace") {
+			t.Fatalf("renderer notice appeared on open: %q", text)
+		}
 	}
 	if err := tt.Click("Theme"); err != nil {
 		t.Fatal(err)
