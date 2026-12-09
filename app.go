@@ -18,6 +18,7 @@ import (
 	"github.com/egoist/mygo"
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
+	"github.com/egoist/mygo/ui/markdown"
 )
 
 const (
@@ -118,6 +119,7 @@ type launcher struct {
 	aiInput       ui.Element
 	aiScroll      *ui.ScrollState
 	aiDots        []*ui.Animated
+	aiMarkdown    markdown.Options
 	aiStream      func(context.Context, *config, []aiMessage, func(string)) error
 	themeRev      *ui.Signal[int]
 	toastMsg      *ui.Signal[*toast]

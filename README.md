@@ -21,7 +21,7 @@ system commands, copy what you need, and get back to work.
 - **Clipboard history** for text, links, colors, files and images, with
   search and type filters.
 - **Quick AI** for a question without leaving the palette, with streaming
-  answers and local chat history.
+  Markdown answers and local chat history.
 - **Emoji picker** with categories, search, pinned emoji and skin tones.
 - **Themes**: modspace Dark and Light, Catppuccin Mocha and Latte, and
   Monokai.

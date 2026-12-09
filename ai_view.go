@@ -8,6 +8,7 @@ import (
 	"github.com/egoist/mygo"
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
+	"github.com/egoist/mygo/ui/markdown"
 )
 
 func (l *launcher) openAI() {
@@ -478,13 +479,13 @@ func (l *launcher) aiChatBody(m paletteMetrics) {
 					})
 					return
 				}
-				ui.Text(content).Style(
-					s.MaxWidth(m.v(590)), s.Padding(m.v(11), m.v(14)),
+				ui.Box().Style(
+					s.MaxWidth(m.v(620)), s.Padding(m.v(11), m.v(14)),
 					s.Radius(m.v(12)), s.Background(colors.menu),
 					s.BorderWidth(m.v(1)), s.BorderColor(colors.borderSoft),
-					s.FontSize(m.v(13.5)), s.LineHeight(1.55),
-					s.TextColor(colors.textPrimary),
-				)
+				).Children(func() {
+					markdown.View(content, &l.aiMarkdown)
+				})
 			})
 		}
 		if errText := l.aiError.Get(); errText != "" {
