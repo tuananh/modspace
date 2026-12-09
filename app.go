@@ -89,6 +89,7 @@ type launcher struct {
 	menuIndex     *ui.Signal[int]
 	about         *ui.Signal[bool]
 	settingsOpen  *ui.Signal[bool]
+	settingsTab   *ui.Signal[string]
 	pending       *ui.Signal[*confirmRequest]
 	volumeOpen    *ui.Signal[bool]
 	volumeDraft   *ui.Signal[string]
@@ -181,6 +182,7 @@ func newLauncher(cfg *config, m paletteMetrics, lk *look, d mygo.Display) *launc
 		menuIndex:      ui.NewSignal(0),
 		about:          ui.NewSignal(false),
 		settingsOpen:   ui.NewSignal(false),
+		settingsTab:    ui.NewSignal("general"),
 		pending:        ui.NewSignal[*confirmRequest](nil),
 		volumeOpen:     ui.NewSignal(false),
 		volumeDraft:    ui.NewSignal(""),
@@ -369,13 +371,7 @@ func (l *launcher) panelBody() {
 				s.Radius(m.radius),
 			).Material(material).IgnoreInput(true)
 		}
-		ui.Dynamic(func() {
-			if l.settingsOpen.Get() {
-				l.settingsView()
-				return
-			}
-			l.paletteContent()
-		})
+		l.paletteContent()
 		ui.Show(func() bool { return l.volumeOpen.Get() }, l.volumeOverlay)
 		ui.Show(func() bool { return l.pending.Get() != nil }, l.confirmOverlay)
 		ui.Show(func() bool { return l.toastMsg.Get() != nil }, l.toastOverlay)

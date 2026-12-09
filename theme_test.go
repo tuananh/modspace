@@ -5,7 +5,6 @@ import (
 	"testing"
 
 	s "github.com/egoist/mygo/style"
-	"github.com/egoist/mygo/ui"
 )
 
 func TestThemeCatalog(t *testing.T) {
@@ -64,14 +63,8 @@ func TestApplyTheme(t *testing.T) {
 }
 
 func TestViewThemePicker(t *testing.T) {
-	_, _, tt := testLauncher(t)
-	if err := tt.Focus("Search apps and commands"); err != nil {
-		t.Fatal(err)
-	}
-	tt.Type("modspace preferences")
-	tt.Frame()
-	tt.Key(0, ui.KeyEnter) // Enter opens the selected Preferences command.
-	tt.Frame()
+	l, _, _ := testLauncher(t)
+	tt := settingsTester(t, l)
 	if !tt.HasText("modspace Dark") {
 		t.Fatalf("no theme dropdown: %v", tt.Texts())
 	}

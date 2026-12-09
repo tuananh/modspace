@@ -10,51 +10,171 @@ import (
 	"github.com/egoist/mygo/ui"
 )
 
-// openSettings shows modspace's preferences inside the palette itself. It is a
-// screen of the panel rather than a second window:
-// one palette, one place to come back from.
+// openSettings opens Preferences in its own window. The palette is not a
+// settings surface: it hides while the window is up.
 func (l *launcher) openSettings() {
-	if l.settingsOpen.Peek() || l.pending.Peek() != nil || l.volumeOpen.Peek() {
+	if l.settingsOpen.Peek() {
+		if l.settings != nil {
+			l.settings.Show()
+			l.settings.Focus()
+		}
+		return
+	}
+	if l.pending.Peek() != nil || l.volumeOpen.Peek() {
 		return
 	}
 	l.menu.Set(menuNone)
 	l.about.Set(false)
-	if l.panel != nil && !l.panel.IsVisible() {
-		l.show()
-	}
+	l.hide()
+	l.settingsTab.Set("general")
 	l.settingsOpen.Set(true)
-	l.refocus()
+	w := mygo.NewWindow(mygo.WindowOptions{
+		Title:     "modspace Preferences",
+		Width:     900,
+		Height:    600,
+		MinWidth:  760,
+		MinHeight: 520,
+		Content:   ui.View(l.settingsWindow),
+	})
+	l.settings = w
+	w.OnClosed(func() {
+		l.settings = nil
+		l.settingsOpen.Set(false)
+	})
+	w.Show()
+	w.Focus()
 }
 
 func (l *launcher) closeSettings() {
-	l.settingsOpen.Set(false)
-	l.refocus()
-}
-
-// refocus keeps the panel key while its content is rebuilt for a mode
-// change; a focus drop there would otherwise blur and hide the palette.
-func (l *launcher) refocus() {
-	l.shownAt = time.Now()
-	if l.panel == nil {
+	if l.settings != nil {
+		l.settings.Close()
 		return
 	}
-	l.after(10*time.Millisecond, func() {
-		l.panel.Update(func() {
-			if !l.panel.IsVisible() {
-				return
-			}
-			l.panel.Focus()
-			if !l.settingsOpen.Peek() {
-				l.input.Focus()
-			}
+	l.settingsOpen.Set(false)
+}
+
+// settingsWindow is the Preferences window: a quiet sidebar, a section
+// header, and a scrollable page of settings.
+func (l *launcher) settingsWindow() {
+	m := l.metrics
+	ui.Dynamic(func() {
+		l.themeRev.Get()
+		l.settingsTab.Get()
+		ui.Shortcut(0, ui.KeyEscape, l.closeSettings)
+		ui.Row().Style(
+			s.Width(s.Fill), s.Height(s.Fill),
+			s.Background(colors.panelBottom),
+		).Children(func() {
+			l.settingsSidebar(m)
+			ui.Column().Style(
+				s.Grow(1), s.Height(s.Fill),
+				s.Background(colors.panelTop),
+			).Children(func() {
+				l.settingsHeader(m)
+				ui.ScrollView().Style(
+					s.Grow(1), s.Width(s.Fill),
+					s.Padding(m.v(10), m.v(28)),
+				).ScrollbarInsets(s.Pad(m.v(12), m.v(7), m.v(18), 0)).
+					ScrollbarStyle(ui.ScrollbarStyle{
+						TrackWidth: m.v(10), ThumbWidth: m.v(5), Radius: m.v(3),
+						Thumb: colors.textTertiary, Hover: colors.textSecondary, Active: colors.textPrimary,
+					}).
+					Children(l.settingsContent)
+			})
 		})
 	})
 }
 
-// settingsView is the Preferences screen: the shortcut, login, the app
-// list's refresh, and the config file.
-func (l *launcher) settingsView() {
+func (l *launcher) settingsSidebar(m paletteMetrics) {
+	ui.Column().Style(
+		s.Width(m.v(214)), s.Height(s.Fill),
+		s.Padding(m.v(16), m.v(14)),
+		s.Gap(m.v(6)),
+		s.Background(colors.rowHover),
+	).Children(func() {
+		ui.Row().Style(s.Align(s.Center), s.Gap(m.v(10)), s.Padding(0, m.v(4), m.v(14), m.v(4))).Children(func() {
+			l.iconTile(glyphGear, tintSlate, m.v(30))
+			ui.Column().Style(s.Gap(m.v(1))).Children(func() {
+				ui.Text(appName).Style(s.FontSize(m.v(13.5)), s.FontWeight(s.Bold), s.TextColor(colors.textPrimary))
+				ui.Text("Preferences").Style(s.FontSize(m.v(11)), s.TextColor(colors.textTertiary))
+			})
+		})
+		ui.Text("SETTINGS").Style(
+			s.FontSize(m.v(9.5)), s.FontWeight(s.Medium), s.TextColor(colors.textTertiary),
+			s.Padding(0, m.v(8), m.v(3), m.v(8)),
+		)
+		l.settingsTabButton(m, "general", "General", glyphSliders)
+		l.settingsTabButton(m, "applications", "Applications", glyphGrid)
+		l.settingsTabButton(m, "data", "Data", glyphInfo)
+		ui.Spacer()
+		ui.Text(appName+" "+appVersion).Style(
+			s.FontSize(m.v(10.5)), s.TextColor(colors.textTertiary),
+			s.Padding(0, m.v(8)),
+		)
+	})
+}
+
+func (l *launcher) settingsTabButton(m paletteMetrics, id, label string, icon *ui.SVG) {
+	active := l.settingsTab.Peek() == id
+	row := ui.Row().Style(
+		s.Height(m.v(34)), s.Width(s.Fill), s.Padding(0, m.v(9)), s.Radius(m.v(8)),
+		s.Direction(s.Horizontal), s.Align(s.Center), s.Gap(m.v(9)),
+		s.Cursor(s.CursorPointer),
+	)
+	if active {
+		row = row.Style(s.Background(colors.controlFill))
+	} else {
+		row = row.Style(s.Hover(s.Background(colors.controlFill)))
+	}
+	row.Role(ui.RoleButton).Label(label).Focusable().OnClick(func() {
+		l.settingsTab.Set(id)
+	})
+	weight := s.Regular
+	labelColor := colors.textSecondary
+	if active {
+		weight = s.Medium
+		labelColor = colors.textPrimary
+	}
+	row.Children(func() {
+		ui.Icon(icon).Style(s.Width(m.v(15)), s.Height(m.v(15)), s.TextColor(colors.textSecondary))
+		ui.Text(label).Style(s.FontSize(m.v(12.5)), s.FontWeight(weight), s.TextColor(labelColor))
+	})
+}
+
+func (l *launcher) settingsHeader(m paletteMetrics) {
+	title, description := "General", "Shortcut, appearance and startup."
+	switch l.settingsTab.Peek() {
+	case "applications":
+		title, description = "Applications", "Installed applications and rescanning."
+	case "data":
+		title, description = "Data", "Configuration and local state."
+	}
+	ui.Row().Style(
+		s.Width(s.Fill), s.Height(m.v(72)), s.Padding(0, m.v(28)),
+		s.Align(s.Center), s.Gap(m.v(16)),
+		s.BorderWidth(0), s.BorderColor(colors.borderSoft),
+	).Children(func() {
+		ui.Column().Style(s.Grow(1), s.Gap(m.v(3))).Children(func() {
+			ui.Text(title).Style(s.FontSize(m.v(19)), s.FontWeight(s.Bold), s.TextColor(colors.textPrimary))
+			ui.Text(description).Style(s.FontSize(m.v(11.5)), s.TextColor(colors.textTertiary))
+		})
+		settingsButton(m, "Done", l.closeSettings)
+	})
+}
+
+func (l *launcher) settingsContent() {
 	m := l.metrics
+	switch l.settingsTab.Peek() {
+	case "applications":
+		l.settingsApplications(m)
+	case "data":
+		l.settingsData(m)
+	default:
+		l.settingsGeneral(m)
+	}
+}
+
+func (l *launcher) settingsGeneral(m paletteMetrics) {
 	login := ui.NewSignal(l.openAtLogin())
 	status := ui.NewSignal("")
 	shortcut := ui.NewSignal(parseShortcut(l.cfg.Shortcut))
@@ -63,7 +183,6 @@ func (l *launcher) settingsView() {
 			status.Set("")
 		}
 	})
-
 	ui.Watch(login.Get, func(on, prev bool) {
 		if on == prev {
 			return
@@ -77,107 +196,109 @@ func (l *launcher) settingsView() {
 	})
 
 	var oldShortcut string
-	ui.ScrollView().Style(
-		s.Width(s.Fill), s.Height(s.Fill),
-		s.Padding(m.v(16), m.v(24)),
-	).Children(func() {
-		ui.Column().Style(s.Width(s.Fill), s.Gap(m.v(11))).Children(func() {
-			ui.Row().Style(s.Align(s.Center), s.Gap(m.v(10))).Children(func() {
-				ui.Column().Style(s.Grow(1), s.Gap(m.v(1))).Children(func() {
-					ui.Text("Preferences").Style(s.FontSize(m.v(21)), s.FontWeight(s.Bold), s.TextColor(colors.textPrimary))
-					ui.Text(appName+" "+appVersion+" · a dead simple app launcher for Linux").
-						Style(s.FontSize(m.v(12)), s.TextColor(colors.textTertiary))
-				})
-				settingsButton(m, "Done", l.closeSettings)
-			})
-
-			settingsCard(m, "General", func() {
-				settingsRow(m, "Show modspace", "The global shortcut that opens the palette from any app.", func() {
-					ui.ShortcutRecorder(shortcut).
-						OnRecording(func(on bool) {
-							if on {
-								oldShortcut = l.shortcut
-								if oldShortcut != "" {
-									mygo.GlobalShortcut.Unregister(oldShortcut)
-								}
-								return
+	ui.Column().Style(s.Width(s.Fill), s.Gap(m.v(14))).Children(func() {
+		settingsCard(m, "General", func() {
+			settingsRow(m, "Show modspace", "The global shortcut that opens the palette from any app.", func() {
+				ui.ShortcutRecorder(shortcut).
+					OnRecording(func(on bool) {
+						if on {
+							oldShortcut = l.shortcut
+							if oldShortcut != "" {
+								mygo.GlobalShortcut.Unregister(oldShortcut)
 							}
-							accel := shortcut.Peek().Accelerator()
-							if accel == "" || accel == oldShortcut {
-								if oldShortcut != "" {
-									_ = mygo.GlobalShortcut.Register(oldShortcut, l.toggle)
-									l.shortcut = oldShortcut
-								}
-								return
-							}
-							if err := l.setShortcut(accel); err != nil {
-								status.Set("That shortcut is already taken — try another.")
-								shortcut.Set(parseShortcut(oldShortcut))
+							return
+						}
+						accel := shortcut.Peek().Accelerator()
+						if accel == "" || accel == oldShortcut {
+							if oldShortcut != "" {
 								_ = mygo.GlobalShortcut.Register(oldShortcut, l.toggle)
 								l.shortcut = oldShortcut
-								return
 							}
-							status.Set("")
-						}).
-						Label("Show modspace").
-						Style(s.Width(m.v(196)))
-				})
-				settingsRow(m, "Open at Login", "Start modspace quietly when you log in.", func() {
-					ui.Switch(login, "").Label("Open at Login")
-				})
-				settingsRow(m, "Interface Scale", "100% by default; set \"scale\" in the config file to enlarge the palette.", func() {
-					ui.Text(fmt.Sprintf("%.0f%%", float64(m.scale)*100)).Style(s.FontSize(m.v(12.5)), s.TextColor(colors.textTertiary))
-				})
-				settingsRow(m, "Theme", "JSON themes; applied instantly.", func() {
-					l.themeSelect(m)
-				})
-				settingsRow(m, "Glass", "Liquid Glass over the surface and floating UI.", func() {
-					l.glassSelect(m)
-				})
-				settingsRow(m, "Renderer", "GPU by default; CPU uses less memory. Applies after restart.", func() {
-					l.rendererSelect(m)
-				})
-			})
-
-			settingsCard(m, "Applications", func() {
-				ui.Row().Style(s.Align(s.Center), s.Gap(m.v(12))).Children(func() {
-					ui.Column().Style(s.Grow(1), s.Gap(m.v(3))).Children(func() {
-						ui.Text("Installed apps").Style(s.FontSize(m.v(13)), s.FontWeight(s.Medium), s.TextColor(colors.textPrimary))
-						ui.Text(func() string {
-							n := len(l.entries.Get()) - len(l.commands)
-							return fmt.Sprintf("%d applications and %d commands", n, len(l.commands))
-						}).Style(s.FontSize(m.v(12)), s.TextColor(colors.textTertiary))
-					})
-					settingsButton(m, "Reload", func() {
-						status.Set("Rescanning applications…")
-						l.reloadApps(false)
-					})
-				})
-			})
-
-			settingsCard(m, "Data", func() {
-				ui.Row().Style(s.Gap(m.v(10))).Children(func() {
-					settingsButton(m, "Open Config File", func() {
-						_ = l.cfg.save()
-						if err := mygo.Shell.OpenPath(l.cfg.path); err != nil {
-							status.Set(err.Error())
+							return
 						}
-					})
-					settingsButton(m, "Reset Usage", func() {
-						l.cfg.Usage = map[string]usage{}
-						_ = l.cfg.save()
-						l.usageRev.Update(func(n int) int { return n + 1 })
-						status.Set("Learned usage was cleared.")
-					})
-					settingsButton(m, "Quit modspace", func() { mygo.App.Quit() })
+						if err := l.setShortcut(accel); err != nil {
+							status.Set("That shortcut is already taken — try another.")
+							shortcut.Set(parseShortcut(oldShortcut))
+							_ = mygo.GlobalShortcut.Register(oldShortcut, l.toggle)
+							l.shortcut = oldShortcut
+							return
+						}
+						status.Set("")
+					}).
+					Label("Show modspace").
+					Style(s.Width(m.v(196)))
+			})
+			settingsRow(m, "Open at Login", "Start modspace quietly when you log in.", func() {
+				ui.Switch(login, "").Label("Open at Login")
+			})
+			settingsRow(m, "Interface Scale", "100% by default; set \"scale\" in the config file to enlarge the palette.", func() {
+				ui.Text(fmt.Sprintf("%.0f%%", float64(m.scale)*100)).Style(s.FontSize(m.v(12.5)), s.TextColor(colors.textTertiary))
+			})
+			settingsRow(m, "Theme", "JSON themes; applied instantly.", func() {
+				l.themeSelect(m)
+			})
+			settingsRow(m, "Glass", "Liquid Glass over the surface and floating UI.", func() {
+				l.glassSelect(m)
+			})
+			settingsRow(m, "Renderer", "GPU by default; CPU uses less memory. Applies after restart.", func() {
+				l.rendererSelect(m, status)
+			})
+		})
+		ui.Text(func() string { return status.Get() }).Style(
+			s.FontSize(m.v(11.5)), s.TextColor(colors.textTertiary), s.MinHeight(m.v(16)),
+		).Label("Settings status")
+		ui.Text("Shortcuts use Ctrl on Linux. Escape closes Preferences.").
+			Style(s.FontSize(m.v(11)), s.TextColor(colors.textTertiary))
+	})
+}
+
+func (l *launcher) settingsApplications(m paletteMetrics) {
+	status := ui.NewSignal("")
+	ui.Column().Style(s.Width(s.Fill), s.Gap(m.v(14))).Children(func() {
+		settingsCard(m, "Applications", func() {
+			ui.Row().Style(s.Align(s.Center), s.Gap(m.v(12))).Children(func() {
+				ui.Column().Style(s.Grow(1), s.Gap(m.v(3))).Children(func() {
+					ui.Text("Installed apps").Style(s.FontSize(m.v(13)), s.FontWeight(s.Medium), s.TextColor(colors.textPrimary))
+					ui.Text(func() string {
+						n := len(l.entries.Get()) - len(l.commands)
+						return fmt.Sprintf("%d applications and %d commands", n, len(l.commands))
+					}).Style(s.FontSize(m.v(12)), s.TextColor(colors.textTertiary))
+				})
+				settingsButton(m, "Reload", func() {
+					status.Set("Rescanning applications…")
+					l.reloadApps(false)
 				})
 			})
-
-			ui.Text(func() string { return status.Get() }).
-				Style(s.FontSize(m.v(12)), s.TextColor(colors.danger), s.MinHeight(m.v(16)))
-			ui.Text("Shortcuts use Ctrl on Linux. Escape closes Preferences.").
-				Style(s.FontSize(m.v(11.5)), s.TextColor(colors.textTertiary))
 		})
+		ui.Text(func() string { return status.Get() }).Style(
+			s.FontSize(m.v(11.5)), s.TextColor(colors.textTertiary), s.MinHeight(m.v(16)),
+		)
+	})
+}
+
+func (l *launcher) settingsData(m paletteMetrics) {
+	status := ui.NewSignal("")
+	ui.Column().Style(s.Width(s.Fill), s.Gap(m.v(14))).Children(func() {
+		settingsCard(m, "Data", func() {
+			ui.Row().Style(s.Gap(m.v(10))).Children(func() {
+				settingsButton(m, "Open Config File", func() {
+					_ = l.cfg.save()
+					if err := mygo.Shell.OpenPath(l.cfg.path); err != nil {
+						status.Set(err.Error())
+					}
+				})
+				settingsButton(m, "Reset Usage", func() {
+					l.cfg.Usage = map[string]usage{}
+					_ = l.cfg.save()
+					l.usageRev.Update(func(n int) int { return n + 1 })
+					status.Set("Learned usage was cleared.")
+				})
+				settingsButton(m, "Quit modspace", func() { mygo.App.Quit() })
+			})
+		})
+		ui.Text(func() string { return status.Get() }).Style(
+			s.FontSize(m.v(11.5)), s.TextColor(colors.textTertiary), s.MinHeight(m.v(16)),
+		)
 	})
 }
 
@@ -322,7 +443,7 @@ func (l *launcher) glassSelect(m paletteMetrics) {
 
 // rendererSelect is the GPU / CPU renderer dropdown. The renderer is chosen
 // before GTK starts, so a change takes effect when modspace restarts.
-func (l *launcher) rendererSelect(m paletteMetrics) {
+func (l *launcher) rendererSelect(m paletteMetrics, status *ui.Signal[string]) {
 	choice := ui.NewSignal(parseRenderer(l.cfg.Renderer))
 	sel := ui.SelectBase(choice)
 	sel.Trigger.Label("Renderer").Style(
@@ -365,7 +486,13 @@ func (l *launcher) rendererSelect(m paletteMetrics) {
 		}
 		l.cfg.Renderer = mode
 		_ = l.cfg.save()
-		l.showToast("Restart modspace to apply the renderer.", toastPlain)
+		msg := "Restart modspace to apply the renderer."
+		status.Set(msg)
+		l.after(4*time.Second, func() {
+			if status.Peek() == msg {
+				status.Set("")
+			}
+		})
 	})
 }
 

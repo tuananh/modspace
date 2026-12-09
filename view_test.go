@@ -142,26 +142,37 @@ func TestViewFavoriteToggle(t *testing.T) {
 	}
 }
 
-func TestViewSettingsScreen(t *testing.T) {
-	l, _, tt := testLauncher(t)
-	tt.Key(ui.Ctrl, ui.KeyP)
+func settingsTester(t *testing.T, l *launcher) *ui.Tester {
+	t.Helper()
+	tt := ui.NewTester(l.settingsWindow, 900, 600)
 	tt.Frame()
+	t.Cleanup(func() {
+		if u := tt.Untracked(); len(u) > 0 {
+			t.Errorf("signals read outside a binding: %v", u)
+		}
+	})
+	return tt
+}
+
+func TestViewSettingsWindow(t *testing.T) {
+	l, _, _ := testLauncher(t)
+	tt := settingsTester(t, l)
 	if !tt.HasText("Show modspace") || !tt.HasText("Open at Login") {
-		t.Fatalf("no settings screen: %v", tt.Texts())
+		t.Fatalf("no General settings: %v", tt.Texts())
 	}
-	if !l.settingsOpen.Peek() {
-		t.Fatal("settings signal is not set")
+	if err := tt.Click("Data"); err != nil {
+		t.Fatal(err)
 	}
-	l.escape()
 	tt.Frame()
-	if l.settingsOpen.Peek() {
-		t.Fatal("escape did not clear settingsOpen")
+	if !tt.HasText("Open Config File") || !tt.HasText("Reset Usage") {
+		t.Fatalf("no Data settings: %v", tt.Texts())
 	}
-	if tt.HasText("Show modspace") {
-		t.Fatalf("escape did not close settings: %v", tt.Texts())
+	if err := tt.Click("Applications"); err != nil {
+		t.Fatal(err)
 	}
-	if !tt.HasText("Favorites") {
-		t.Fatalf("launcher did not come back: %v", tt.Texts())
+	tt.Frame()
+	if !tt.HasText("Installed apps") || !tt.HasText("Reload") {
+		t.Fatalf("no Applications settings: %v", tt.Texts())
 	}
 }
 
