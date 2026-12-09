@@ -117,6 +117,7 @@ type launcher struct {
 	aiCancel      context.CancelFunc
 	aiInput       ui.Element
 	aiScroll      *ui.ScrollState
+	aiStream      func(context.Context, *config, []aiMessage, func(string)) error
 	themeRev      *ui.Signal[int]
 	toastMsg      *ui.Signal[*toast]
 
@@ -218,6 +219,7 @@ func newLauncher(cfg *config, m paletteMetrics, lk *look, d mygo.Display) *launc
 		aiReasoning:    ui.NewSignal(aiReasoning(cfg)),
 		aiHistoryOpen:  ui.NewSignal(false),
 		aiChats:        ui.NewSignalFunc[[]aiChat](loadAIChats(), nil),
+		aiStream:       streamAI,
 		clipEls:        map[string]ui.Element{},
 		clipReadText:   mygo.Clipboard.ReadText,
 		clipReadFiles:  mygo.Clipboard.ReadFiles,

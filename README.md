@@ -96,7 +96,8 @@ Type a question and choose **Quick AI**, or launch it directly with
 Configure an API key and endpoint in **Preferences → AI**. Quick AI speaks the
 OpenAI-compatible chat-completions protocol. **Load Models** fetches the
 endpoint's model list and saves it locally, so the model picker stays populated
-between launches.
+between launches. If Quick AI is opened before it is configured, it offers to
+open the AI settings.
 
 <p align="center">
   <img src="docs/ai.png" width="60%" alt="Quick AI" />

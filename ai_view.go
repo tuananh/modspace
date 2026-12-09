@@ -11,6 +11,10 @@ import (
 )
 
 func (l *launcher) openAI() {
+	if strings.TrimSpace(l.cfg.AIKey) == "" || strings.TrimSpace(aiBaseURL(l.cfg)) == "" {
+		l.promptAISetup()
+		return
+	}
 	l.newAIChat()
 	l.aiOpen.Set(true)
 	l.aiHistoryOpen.Set(false)
@@ -23,6 +27,21 @@ func (l *launcher) openAI() {
 	l.aiReasoning.Set(aiReasoning(l.cfg))
 	l.scrollAI()
 	l.focusAI()
+}
+
+func (l *launcher) promptAISetup() {
+	l.menu.Set(menuNone)
+	l.pending.Set(&confirmRequest{
+		title:  "Configure Quick AI",
+		body:   "Quick AI needs an API key and endpoint before it can answer. Add them in Preferences → AI, then try again.",
+		action: "Open Preferences",
+		glyph:  glyphSpark,
+		tint:   tintPurple,
+		run: func() error {
+			l.openSettingsTab("ai")
+			return nil
+		},
+	})
 }
 
 // openAIQuery starts a fresh conversation with q and asks it immediately.
@@ -142,7 +161,7 @@ func (l *launcher) submitAI() {
 		wire = append(wire, aiMessage{Role: m.Role, Content: m.Content})
 	}
 	go func() {
-		err := streamAI(ctx, l.cfg, wire, func(delta string) {
+		err := l.aiStream(ctx, l.cfg, wire, func(delta string) {
 			l.aiPost(func() {
 				if !l.aiOpen.Peek() || !l.aiBusy.Peek() {
 					return

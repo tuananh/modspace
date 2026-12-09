@@ -15,6 +15,10 @@ import (
 // openSettings opens Preferences in its own window. The palette is not a
 // settings surface: it hides while the window is up.
 func (l *launcher) openSettings() {
+	l.openSettingsTab("general")
+}
+
+func (l *launcher) openSettingsTab(tab string) {
 	if l.settingsOpen.Peek() {
 		if l.settings != nil {
 			l.settings.Show()
@@ -28,7 +32,10 @@ func (l *launcher) openSettings() {
 	l.menu.Set(menuNone)
 	l.about.Set(false)
 	l.hide()
-	l.settingsTab.Set("general")
+	if tab == "" {
+		tab = "general"
+	}
+	l.settingsTab.Set(tab)
 	l.settingsOpen.Set(true)
 	w := mygo.NewWindow(mygo.WindowOptions{
 		Title:     "modspace Preferences",

@@ -86,18 +86,15 @@ func TestQuickAIFallback(t *testing.T) {
 	}
 }
 
-func TestAIViewMissingKey(t *testing.T) {
+func TestQuickAIPromptsWhenUnconfigured(t *testing.T) {
 	l, _, tt := testLauncher(t)
 	l.openAI()
 	tt.Frame()
-	if !tt.HasText("Ask anything.") {
-		t.Fatalf("no AI view: %v", tt.Texts())
+	if !tt.HasText("Configure Quick AI") || !tt.HasText("Open Preferences") {
+		t.Fatalf("no setup prompt: %v", tt.Texts())
 	}
-	l.query.Set("hello")
-	l.submitAI()
-	tt.Frame()
-	if !tt.HasText("Add an API key in Preferences → AI.") {
-		t.Fatalf("no key error: %v", tt.Texts())
+	if l.aiOpen.Peek() {
+		t.Fatal("AI view opened without configuration")
 	}
 }
 
@@ -130,7 +127,9 @@ func TestAIConfigPermissions(t *testing.T) {
 }
 
 func TestAIQuickEntryFromSearch(t *testing.T) {
-	_, _, tt := testLauncher(t)
+	l, _, tt := testLauncher(t)
+	l.cfg.AIKey = "test-key"
+	l.aiStream = func(context.Context, *config, []aiMessage, func(string)) error { return nil }
 	if err := tt.Focus("Search apps and commands"); err != nil {
 		t.Fatal(err)
 	}
@@ -141,13 +140,15 @@ func TestAIQuickEntryFromSearch(t *testing.T) {
 	}
 	tt.Key(0, ui.KeyEnter)
 	tt.Frame()
-	if !tt.HasText("Ask anything.") {
+	if !l.aiOpen.Peek() || !tt.HasText("Model") {
 		t.Fatalf("Quick AI did not open: %v", tt.Texts())
 	}
 }
 
 func TestAIActionMenu(t *testing.T) {
 	l, _, tt := testLauncher(t)
+	l.cfg.AIKey = "test-key"
+	l.aiStream = func(context.Context, *config, []aiMessage, func(string)) error { return nil }
 	l.openAI()
 	l.aiMessages.Set([]aiMessage{{ID: "u", Role: "user", Content: "hi"}, {ID: "a", Role: "assistant", Content: "hello"}})
 	l.toggleActions()
