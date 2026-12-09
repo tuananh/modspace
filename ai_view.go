@@ -439,10 +439,15 @@ func (l *launcher) aiChatBody(m paletteMetrics) {
 		if content == "" && l.aiBusy.Get() {
 			content = "…"
 		}
-		ui.Text(content).Style(
-			s.MaxWidth(m.v(660)), s.FontSize(m.v(13.5)), s.LineHeight(1.6),
-			s.TextColor(colors.textPrimary), s.Padding(0, m.v(4), m.v(8)),
-		)
+		ui.Row().Style(s.Width(s.Fill)).Children(func() {
+			ui.Text(content).Style(
+				s.MaxWidth(m.v(620)), s.Padding(m.v(9), m.v(13)),
+				s.Radius(m.v(12)), s.Background(colors.card),
+				s.BorderWidth(m.v(1)), s.BorderColor(colors.borderSoft),
+				s.FontSize(m.v(13.5)), s.LineHeight(1.55),
+				s.TextColor(colors.textPrimary),
+			)
+		})
 	}
 	if errText := l.aiError.Get(); errText != "" {
 		ui.Text(errText).Style(s.FontSize(m.v(12)), s.TextColor(colors.danger), s.LineHeight(1.4))
