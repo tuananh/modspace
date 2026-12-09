@@ -12,7 +12,7 @@ func TestBuildSectionsEmpty(t *testing.T) {
 		{id: "cmd:files", kind: kindCommand, name: "Open Files"},
 	}
 	cfg.Favorites = []string{"app:b"}
-	secs := buildSections(all, "", cfg.Favorites, cfg, nowForTest())
+	secs := buildSections(all, "", cfg.Favorites, cfg, nowForTest(), nil)
 	if len(secs) < 2 || secs[0].id != "favorites" || secs[0].entries[0].id != "app:b" {
 		t.Fatalf("sections: %+v", secs)
 	}
@@ -41,12 +41,12 @@ func TestBuildSectionsSearch(t *testing.T) {
 		{id: "app:code", kind: kindApp, name: "Code - OSS"},
 		{id: "app:peek", kind: kindApp, name: "Peek"},
 	}
-	secs := buildSections(all, "code", nil, cfg, nowForTest())
+	secs := buildSections(all, "code", nil, cfg, nowForTest(), nil)
 	if len(secs) == 0 || secs[0].title != "Results" || len(secs[0].entries) != 1 || secs[0].entries[0].name != "Code - OSS" {
 		t.Fatalf("sections: %+v", secs)
 	}
 	// A URL is a fallback of its own.
-	secs = buildSections(all, "github.com", nil, cfg, nowForTest())
+	secs = buildSections(all, "github.com", nil, cfg, nowForTest(), nil)
 	if len(secs) != 1 || secs[0].id != "fallbacks" || len(secs[0].entries) != 2 {
 		t.Fatalf("url sections: %+v", secs)
 	}

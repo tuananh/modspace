@@ -11,6 +11,7 @@ type launchView struct {
 
 var launchViews = []launchView{
 	{"emoji", func(l *launcher) { l.openEmoji() }},
+	{"ai", func(l *launcher) { l.openAI() }},
 	{"clipboard", func(l *launcher) { l.openClipboard() }},
 	{"settings", func(l *launcher) { l.openSettings() }},
 }
@@ -20,6 +21,8 @@ func normalizeLaunchView(name string) string {
 	switch name {
 	case "emoji", "emojis", "emoticon":
 		return "emoji"
+	case "ai", "ask", "chat":
+		return "ai"
 	case "clipboard", "clips":
 		return "clipboard"
 	case "settings", "preferences", "prefs":

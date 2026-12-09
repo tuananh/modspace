@@ -35,6 +35,12 @@ type config struct {
 	Renderer string `json:"renderer,omitempty"`
 	// PinnedEmoji are the emoji characters shown above the emoji grid.
 	PinnedEmoji []string `json:"pinnedEmoji,omitempty"`
+	// AI settings for the Quick AI view. The key is stored locally with the
+	// rest of the config, which is written mode 0600.
+	AIKey       string `json:"aiKey,omitempty"`
+	AIBaseURL   string `json:"aiBaseURL,omitempty"`
+	AIModel     string `json:"aiModel,omitempty"`
+	AIReasoning string `json:"aiReasoning,omitempty"`
 	// EmojiTone is the default skin tone: default, light, medium-light,
 	// medium, medium-dark or dark.
 	EmojiTone string `json:"emojiTone,omitempty"`
@@ -138,7 +144,7 @@ func (c *config) save() error {
 	if c.path == "" {
 		return nil
 	}
-	if err := os.MkdirAll(filepath.Dir(c.path), 0o755); err != nil {
+	if err := os.MkdirAll(filepath.Dir(c.path), 0o700); err != nil {
 		return err
 	}
 	data, err := json.MarshalIndent(c, "", "  ")
@@ -147,10 +153,13 @@ func (c *config) save() error {
 	}
 	data = append(data, '\n')
 	tmp := c.path + ".tmp"
-	if err := os.WriteFile(tmp, data, 0o644); err != nil {
+	if err := os.WriteFile(tmp, data, 0o600); err != nil {
 		return err
 	}
-	return os.Rename(tmp, c.path)
+	if err := os.Rename(tmp, c.path); err != nil {
+		return err
+	}
+	return os.Chmod(c.path, 0o600)
 }
 
 func (c *config) isFavorite(id string) bool {

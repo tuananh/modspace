@@ -161,6 +161,16 @@ func (l *launcher) commandEntries() []entry {
 			},
 		},
 		{
+			id: "cmd:ai", kind: kindCommand, name: "Quick AI", subtitle: "Command",
+			glyph: glyphSpark, tint: tintPurple,
+			keywords: []string{"ai", "ask", "chat", "gpt", "llm", "assistant", "question"},
+			keepOpen: true,
+			run: func() error {
+				l.openAI()
+				return nil
+			},
+		},
+		{
 			id: "cmd:terminal", kind: kindCommand, name: "Open Terminal", subtitle: "Command",
 			glyph: glyphTerminal, tint: tintGreen,
 			keywords: []string{"shell", "console", "kitty", "alacritty", "foot", "gnome terminal", "konsole"},
@@ -370,7 +380,7 @@ func (l *launcher) commandEntries() []entry {
 // buildSections lays out what the palette shows for a query: Favorites and
 // Suggestions for the empty field, per-kind sections below them, one
 // Results section while searching, and the query's own fallbacks.
-func buildSections(all []entry, query string, favoritesKeys []string, cfg *config, now time.Time) []launcherSection {
+func buildSections(all []entry, query string, favoritesKeys []string, cfg *config, now time.Time, askAI func(string)) []launcherSection {
 	q := strings.TrimSpace(query)
 	if q != "" {
 		results := rank(all, q, cfg, now)
@@ -381,7 +391,7 @@ func buildSections(all []entry, query string, favoritesKeys []string, cfg *confi
 		if len(results) > 0 {
 			sections = append(sections, launcherSection{id: "results", title: "Results", entries: results})
 		}
-		if fallbacks := fallbackEntries(q); len(fallbacks) > 0 {
+		if fallbacks := fallbackEntries(q, askAI); len(fallbacks) > 0 {
 			sections = append(sections, launcherSection{id: "fallbacks", title: "Use “" + q + "”", entries: fallbacks})
 		}
 		return sections
@@ -544,7 +554,7 @@ func rowsEqual(a, b []listRow) bool {
 
 // fallbackEntries are the rows a query itself supplies: an address to open,
 // or the search engine. They exist only while the query does.
-func fallbackEntries(query string) []entry {
+func fallbackEntries(query string, askAI func(string)) []entry {
 	var out []entry
 	if u, ok := detectURL(query); ok {
 		out = append(out, entry{
@@ -559,6 +569,22 @@ func fallbackEntries(query string) []entry {
 		})
 	}
 	q := strings.TrimSpace(query)
+	if q != "" && askAI != nil {
+		out = append(out, entry{
+			id:       "ai:" + q,
+			kind:     kindCommand,
+			name:     "Quick AI",
+			subtitle: "Command",
+			glyph:    glyphSpark,
+			tint:     tintPurple,
+			keywords: []string{"ai", "ask", "chat", "gpt", "llm", "assistant"},
+			keepOpen: true,
+			run: func() error {
+				askAI(q)
+				return nil
+			},
+		})
+	}
 	if q != "" {
 		out = append(out, entry{
 			id:       "web:" + q,

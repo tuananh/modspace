@@ -105,6 +105,7 @@ func (l *launcher) settingsSidebar(m paletteMetrics) {
 		)
 		l.settingsTabButton(m, "general", "General", glyphSliders)
 		l.settingsTabButton(m, "applications", "Applications", glyphGrid)
+		l.settingsTabButton(m, "ai", "AI", glyphSpark)
 		l.settingsTabButton(m, "data", "Data", glyphInfo)
 		ui.Spacer()
 		ui.Text(appName+" "+appVersion).Style(
@@ -146,6 +147,8 @@ func (l *launcher) settingsHeader(m paletteMetrics) {
 	switch l.settingsTab.Peek() {
 	case "applications":
 		title, description = "Applications", "Installed applications and rescanning."
+	case "ai":
+		title, description = "AI", "Connect Quick AI to an OpenAI-compatible endpoint."
 	case "data":
 		title, description = "Data", "Configuration and local state."
 	}
@@ -167,6 +170,8 @@ func (l *launcher) settingsContent() {
 	switch l.settingsTab.Peek() {
 	case "applications":
 		l.settingsApplications(m)
+	case "ai":
+		l.settingsAI(m)
 	case "data":
 		l.settingsData(m)
 	default:
@@ -249,6 +254,46 @@ func (l *launcher) settingsGeneral(m paletteMetrics) {
 		).Label("Settings status")
 		ui.Text("Shortcuts use Ctrl on Linux. Escape closes Preferences.").
 			Style(s.FontSize(m.v(11)), s.TextColor(colors.textTertiary))
+	})
+}
+
+func (l *launcher) settingsAI(m paletteMetrics) {
+	key := ui.NewSignal(l.cfg.AIKey)
+	endpoint := ui.NewSignal(aiBaseURL(l.cfg))
+	model := ui.NewSignal(aiModel(l.cfg))
+	save := func() {
+		l.cfg.AIKey = strings.TrimSpace(key.Peek())
+		l.cfg.AIBaseURL = strings.TrimSpace(endpoint.Peek())
+		l.cfg.AIModel = strings.TrimSpace(model.Peek())
+		_ = l.cfg.save()
+	}
+	field := func(sig *ui.Signal[string], password bool, placeholder string) {
+		in := ui.TextInput(sig).Placeholder(placeholder)
+		in.Style(
+			s.Width(m.v(300)), s.Height(m.v(30)), s.Padding(0, m.v(9)),
+			s.Radius(m.v(7)), s.Background(colors.controlFill),
+			s.BorderWidth(m.v(1)), s.BorderColor(colors.borderSoft),
+			s.FontSize(m.v(12)),
+		)
+		in.OnChange(save)
+		if password {
+			in.Password(true)
+		}
+	}
+	ui.Column().Style(s.Width(s.Fill), s.Gap(m.v(14))).Children(func() {
+		settingsCard(m, "Connection", func() {
+			settingsRow(m, "API key", "Stored only in ~/.config/modspace/config.json (mode 0600).", func() {
+				field(key, true, "sk-…")
+			})
+			settingsRow(m, "Base URL", "Any OpenAI-compatible /chat/completions endpoint.", func() {
+				field(endpoint, false, defaultAIBaseURL)
+			})
+			settingsRow(m, "Default model", "Used by Quick AI unless changed in the chat header.", func() {
+				field(model, false, defaultAIModel)
+			})
+		})
+		ui.Text("Quick AI sends the conversation text and API key only to this endpoint. Chat history stays on this device.").
+			Style(s.FontSize(m.v(11)), s.TextColor(colors.textTertiary), s.LineHeight(1.4))
 	})
 }
 

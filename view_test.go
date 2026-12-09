@@ -174,6 +174,13 @@ func TestViewSettingsWindow(t *testing.T) {
 	if !tt.HasText("Installed apps") || !tt.HasText("Reload") {
 		t.Fatalf("no Applications settings: %v", tt.Texts())
 	}
+	if err := tt.Click("AI"); err != nil {
+		t.Fatal(err)
+	}
+	tt.Frame()
+	if !tt.HasText("API key") || !tt.HasText("Base URL") || !tt.HasText("Default model") {
+		t.Fatalf("no AI settings: %v", tt.Texts())
+	}
 }
 
 func TestViewActionsMenu(t *testing.T) {

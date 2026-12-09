@@ -2,6 +2,7 @@ package main
 
 import (
 	"bytes"
+	"context"
 	"errors"
 	"fmt"
 	"image"
@@ -104,6 +105,18 @@ type launcher struct {
 	clipFilter    *ui.Signal[string]
 	clipChosen    *ui.Signal[string]
 	clipRev       *ui.Signal[int]
+	aiOpen        *ui.Signal[bool]
+	aiMessages    *ui.Signal[[]aiMessage]
+	aiBusy        *ui.Signal[bool]
+	aiError       *ui.Signal[string]
+	aiModel       *ui.Signal[string]
+	aiReasoning   *ui.Signal[string]
+	aiHistoryOpen *ui.Signal[bool]
+	aiChats       *ui.Signal[[]aiChat]
+	aiChatID      string
+	aiCancel      context.CancelFunc
+	aiInput       ui.Element
+	aiScroll      *ui.ScrollState
 	themeRev      *ui.Signal[int]
 	toastMsg      *ui.Signal[*toast]
 
@@ -197,6 +210,14 @@ func newLauncher(cfg *config, m paletteMetrics, lk *look, d mygo.Display) *launc
 		clipFilter:     ui.NewSignal(""),
 		clipChosen:     ui.NewSignal(""),
 		clipRev:        ui.NewSignal(0),
+		aiOpen:         ui.NewSignal(false),
+		aiMessages:     ui.NewSignalFunc[[]aiMessage]([]aiMessage{}, nil),
+		aiBusy:         ui.NewSignal(false),
+		aiError:        ui.NewSignal(""),
+		aiModel:        ui.NewSignal(aiModel(cfg)),
+		aiReasoning:    ui.NewSignal(aiReasoning(cfg)),
+		aiHistoryOpen:  ui.NewSignal(false),
+		aiChats:        ui.NewSignalFunc[[]aiChat](loadAIChats(), nil),
 		clipEls:        map[string]ui.Element{},
 		clipReadText:   mygo.Clipboard.ReadText,
 		clipReadFiles:  mygo.Clipboard.ReadFiles,
@@ -243,7 +264,7 @@ func (l *launcher) view() {
 	l.viewReady = true
 	l.sections = ui.NewMemoFunc(func() []launcherSection {
 		l.usageRev.Get() // recompute as usage changes
-		return buildSections(l.entries.Get(), l.query.Get(), l.favorites.Get(), l.cfg, l.now())
+		return buildSections(l.entries.Get(), l.query.Get(), l.favorites.Get(), l.cfg, l.now(), l.openAIQuery)
 	}, sectionsEqual)
 	l.rows = ui.NewMemoFunc(func() []listRow { return buildRows(l.sections.Get()) }, rowsEqual)
 	l.emojiMemo = ui.NewMemoFunc(func() emojiResults {
@@ -251,12 +272,16 @@ func (l *launcher) view() {
 		return searchEmoji(l.query.Get(), l.emojiCategory.Get(), l.cfg.PinnedEmoji)
 	}, emojiResultsEqual)
 	l.scroll = ui.NewScrollState()
+	l.aiScroll = ui.NewScrollState()
 
 	ui.WatchFunc(l.query.Get, func(q, prev string) {
 		if q == prev {
 			return
 		}
 		l.menu.Set(menuNone)
+		if l.aiOpen.Peek() {
+			return
+		}
 		if l.clipOpen.Peek() {
 			l.landClipboard()
 			if l.scroll != nil {
@@ -424,6 +449,7 @@ func (l *launcher) paletteContent() {
 	l.headerBar()
 	l.footerBar()
 	ui.Show(func() bool { return l.emojiOpen.Get() && l.emojiHover.Get() != "" }, l.emojiHoverPill)
+	ui.Show(func() bool { return l.aiOpen.Get() }, l.aiView)
 	l.overlays()
 }
 
@@ -572,6 +598,12 @@ func (l *launcher) keyCap(text string) {
 }
 
 func (l *launcher) primaryLabel() string {
+	if l.aiOpen.Get() {
+		if l.aiBusy.Get() {
+			return "Stop"
+		}
+		return "Ask"
+	}
 	if l.emojiOpen.Get() {
 		return "Copy Emoji"
 	}
@@ -661,6 +693,14 @@ func (l *launcher) escape() {
 		l.menu.Set(menuNone)
 		return
 	}
+	if l.aiHistoryOpen.Peek() {
+		l.aiHistoryOpen.Set(false)
+		return
+	}
+	if l.aiOpen.Peek() {
+		l.closeAI()
+		return
+	}
 	if l.clipOpen.Peek() {
 		l.closeClipboard()
 		return
@@ -694,6 +734,10 @@ func (l *launcher) enter() {
 		l.runMenu(l.menuIndex.Peek())
 		return
 	}
+	if l.aiOpen.Peek() {
+		l.submitAI()
+		return
+	}
 	if l.emojiOpen.Peek() {
 		l.copyChosenEmoji()
 		return
@@ -712,6 +756,9 @@ func (l *launcher) enter() {
 // move steps the selection, or the menu's highlight while one is open.
 func (l *launcher) move(by int) {
 	if l.settingsOpen.Peek() || l.about.Peek() || l.pending.Peek() != nil || l.volumeOpen.Peek() {
+		return
+	}
+	if l.aiOpen.Peek() {
 		return
 	}
 	if l.menu.Peek() != menuNone {
@@ -863,6 +910,12 @@ func (l *launcher) toggleActions() {
 	}
 	if l.menu.Peek() == menuActions {
 		l.menu.Set(menuNone)
+		return
+	}
+	if l.aiOpen.Peek() {
+		l.menuItems = l.aiActionMenu()
+		l.menuIndex.Set(0)
+		l.menu.Set(menuActions)
 		return
 	}
 	if l.emojiOpen.Peek() {
@@ -1333,6 +1386,7 @@ func (l *launcher) show() {
 	l.emojiHover.Set("")
 	l.emojiCategory.Set("all")
 	l.clipOpen.Set(false)
+	l.closeAIState()
 	l.query.Set("")
 	l.menu.Set(menuNone)
 	l.about.Set(false)
@@ -1367,6 +1421,7 @@ func (l *launcher) hide() {
 	l.emojiOpen.Set(false)
 	l.emojiHover.Set("")
 	l.clipOpen.Set(false)
+	l.closeAIState()
 	l.saveWindowPosition()
 	if l.panel != nil {
 		l.panel.Hide()

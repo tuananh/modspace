@@ -20,6 +20,8 @@ system commands, copy what you need, and get back to work.
   shutdown, suspend, screenshots and volume controls.
 - **Clipboard history** for text, links, colors, files and images, with
   search and type filters.
+- **Quick AI** for a question without leaving the palette, with streaming
+  answers and local chat history.
 - **Emoji picker** with categories, search, pinned emoji and skin tones.
 - **Themes**: modspace Dark and Light, Catppuccin Mocha and Latte, and
   Monokai.
@@ -55,6 +57,7 @@ Keep modspace running for the shortcut to stay available. Enable
 Launch directly into a view:
 
 ```sh
+modspace --view ai
 modspace --view emoji
 modspace --view clipboard
 modspace --view settings
@@ -84,6 +87,28 @@ process hands the view to the running palette.
 | `Ctrl+Q` | Quit |
 
 Change the shortcut in **Preferences → Show modspace**.
+
+## Quick AI
+
+Type a question and choose **Quick AI**, or launch it directly with
+`modspace --view ai`.
+
+Configure an API key in **Preferences → AI**. Quick AI speaks the
+OpenAI-compatible chat-completions protocol, so you can point the base URL at
+another compatible endpoint if you prefer.
+
+<p align="center">
+  <img src="docs/ai.png" width="60%" alt="Quick AI" />
+</p>
+
+Actions:
+
+- **New Chat**
+- **Copy Last Response**
+- **Chat History**
+
+Answers stream in as they arrive; **Stop** cancels the request. Chat history is
+stored locally under `~/.local/share/modspace/` with mode `0600`.
 
 ## Clipboard history
 

@@ -70,6 +70,7 @@ var (
 	glyphList        = glyph(`<path d="M8 6h12M8 12h12M8 18h12"/><path d="M4 6h.01M4 12h.01M4 18h.01"/>`)
 	glyphGrid        = glyph(`<rect x="3.2" y="3.2" width="17.6" height="17.6" rx="3.2"/><rect x="6.9" y="6.9" width="2.2" height="2.2" rx=".6" fill="currentColor" stroke="none"/><rect x="10.9" y="6.9" width="2.2" height="2.2" rx=".6" fill="currentColor" stroke="none"/><rect x="14.9" y="6.9" width="2.2" height="2.2" rx=".6" fill="currentColor" stroke="none"/><rect x="6.9" y="10.9" width="2.2" height="2.2" rx=".6" fill="currentColor" stroke="none"/><rect x="10.9" y="10.9" width="2.2" height="2.2" rx=".6" fill="currentColor" stroke="none"/><rect x="14.9" y="10.9" width="2.2" height="2.2" rx=".6" fill="currentColor" stroke="none"/><rect x="6.9" y="14.9" width="2.2" height="2.2" rx=".6" fill="currentColor" stroke="none"/><rect x="10.9" y="14.9" width="2.2" height="2.2" rx=".6" fill="currentColor" stroke="none"/><rect x="14.9" y="14.9" width="2.2" height="2.2" rx=".6" fill="currentColor" stroke="none"/>`)
 	glyphPin         = glyph(`<path d="M9 4h6l-1 6 4 4H6l4-4z"/><path d="M12 14v6"/>`)
+	glyphSpark       = glyph(`<path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8z"/><path d="M19 16l.8 2.2L22 19l-2.2.8L19 22l-.8-2.2L16 19l2.2-.8z"/>`)
 )
 
 // iconTile draws a white glyph on its tint's gradient, the shape of an app
