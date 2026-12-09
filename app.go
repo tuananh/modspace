@@ -400,7 +400,7 @@ func (l *launcher) paletteContent() {
 		if l.emojiOpen.Get() {
 			ui.ScrollView().
 				Style(l.look.list, s.Padding(0, m.listPadX)).
-				ScrollbarInsets(s.Pad(m.v(4), m.v(7), m.v(4), 0)).
+				ScrollbarInsets(s.Pad(m.headerTop+m.headerHeight+m.v(4), m.v(7), m.footerHeight+m.footerInset+m.v(4), 0)).
 				ScrollbarStyle(ui.ScrollbarStyle{
 					TrackWidth: m.v(10), ThumbWidth: m.v(5), Radius: m.v(3),
 					Thumb: colors.textTertiary, Hover: colors.textSecondary, Active: colors.textPrimary,
@@ -437,7 +437,7 @@ func (l *launcher) listScroll() {
 	// The list fills the surface and dissolves under the bars.
 	ui.ScrollView().
 		Style(l.look.list, s.Padding(0, m.listPadX)).
-		ScrollbarInsets(s.Pad(m.v(4), m.v(7), m.v(4), 0)).
+		ScrollbarInsets(s.Pad(m.headerTop+m.headerHeight+m.v(4), m.v(7), m.footerHeight+m.footerInset+m.v(4), 0)).
 		ScrollbarStyle(ui.ScrollbarStyle{
 			TrackWidth: m.v(10), ThumbWidth: m.v(5), Radius: m.v(3),
 			Thumb: colors.textTertiary, Hover: colors.textSecondary, Active: colors.textPrimary,
