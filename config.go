@@ -33,8 +33,9 @@ type config struct {
 	Glass string `json:"glass,omitempty"`
 	// Renderer is "gpu" (the default) or "cpu" (lower memory).
 	Renderer string `json:"renderer,omitempty"`
-	// SquareCorners removes the palette's rounded window shape.
-	SquareCorners bool `json:"squareCorners,omitempty"`
+	// SquareCorners removes the palette's rounded window shape. It is the
+	// default; false keeps the 12-point rounded window.
+	SquareCorners bool `json:"squareCorners"`
 	// PinnedEmoji are the emoji characters shown above the emoji grid.
 	PinnedEmoji []string `json:"pinnedEmoji,omitempty"`
 	// AI settings for the Quick AI view. The key is stored locally with the
@@ -60,7 +61,7 @@ type config struct {
 }
 
 func defaultConfig() *config {
-	return &config{Version: 1, Usage: map[string]usage{}}
+	return &config{Version: 1, Usage: map[string]usage{}, SquareCorners: true}
 }
 
 // legacyConfigPath is the old app's config, read once to migrate settings.
