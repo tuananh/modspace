@@ -33,6 +33,9 @@ system commands, copy what you need, and get back to work.
 
 Requirements: Linux, GTK 4.14 or newer.
 
+Desktop compatibility notes and known assumptions are documented in
+[docs/linux-compatibility.md](docs/linux-compatibility.md).
+
 ```sh
 git clone https://github.com/tuananh/modspace.git modspace
 cd modspace

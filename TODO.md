@@ -192,6 +192,64 @@ milliseconds, with no external package, daemon or helper binary. Design:
 - Tests cover crawl, ignore rules, ranking, invalidation, overflow recovery
   and concurrent queries.
 
+## 4. Linux compatibility hardening
+
+**Goal:** make the launcher behave predictably across X11, Wayland, major
+desktop environments, GPU vendors and non-systemd distros. Full audit:
+[docs/linux-compatibility.md](docs/linux-compatibility.md).
+
+### High priority
+
+- [ ] Fix Wayland click-outside dismissal. The current X11-only pointer query
+      makes the blur handler keep the palette open.
+- [ ] Try compositor-specific lockers before `loginctl`; add `hyprlock` and
+      verify i3, Sway and Hyprland actually lock.
+- [ ] Surface global-shortcut failure in Preferences and document binding the
+      shortcut in the compositor when no portal is available.
+- [ ] Add non-systemd power/suspend paths or clear, actionable errors.
+- [ ] Use `xdg-user-dir PICTURES` for screenshots and add Spectacle,
+      xfce4-screenshooter, Cinnamon and MATE screenshot tools.
+- [ ] Add a GPU initialization fallback to the CPU renderer, or a startup
+      diagnostic that tells the user how to switch.
+
+### Desktop coverage
+
+- [ ] Expand terminal discovery with `$TERMINAL`, Ghostty, qterminal,
+      lxterminal, terminator, tilix, urxvt, st and Guake/Yakuake.
+- [ ] Expand System Settings discovery for Budgie, Deepin, UKUI and LXDE.
+- [ ] Audit GNOME, KDE, XFCE, Cinnamon, MATE, LXQt, i3, Sway and Hyprland
+      for tray, panel, focus and multi-monitor behavior.
+- [ ] Verify window placement and rounded corners on Wayland compositors that
+      do not let clients position windows.
+
+### Build and packaging
+
+- [ ] Decide the supported Linux architecture set. Several helpers are
+      compiled only for amd64 and arm64.
+- [ ] Document GTK 4.14 + CGO build requirements and test on Ubuntu 24.04,
+      Fedora, Arch, Debian 13 and one non-systemd distro.
+- [ ] Finish a reproducible package for at least deb/rpm/Arch, including the
+      desktop file and icons.
+- [ ] Add a runtime dependency check or a clear first-run error for missing
+      GTK, X11, icon themes or color emoji fonts.
+
+### Test matrix
+
+- [ ] X11: i3, XFCE, GNOME Xorg, KDE X11.
+- [ ] Wayland: GNOME, KDE, Sway, Hyprland.
+- [ ] GPU: Intel, AMD, NVIDIA, plus forced CPU rendering.
+- [ ] Single monitor, multi-monitor and HiDPI/fractional scaling.
+- [ ] Minimal Wayland without X11 libs, no tray, no color emoji font.
+
+### Done when
+
+- Clicking outside dismisses the palette on both X11 and Wayland.
+- Lock, logout, suspend, screenshot and shortcut actions work or fail with a
+  clear explanation on every supported desktop.
+- The supported architecture, distro and GTK requirements are documented and
+  tested.
+- A GPU failure can recover without editing the config by hand.
+
 ## Shared plumbing
 
 - [ ] **Clipboard abstraction:** one pair of functions for reading and
@@ -232,4 +290,6 @@ milliseconds, with no external package, daemon or helper binary. Design:
    copy-and-hide, tests.
 2. **Clipboard privacy** — pause, clear, retention settings, docs.
 3. **Emoji data and search** — embedded data, grid, copy, recents, tests.
-4. **Polish** — images/files, pinning, skin tones, categories, direct paste.
+4. **Linux compatibility hardening** — Wayland dismissal, session actions,
+   screenshots, shortcut diagnostics and the compatibility matrix.
+5. **Polish** — images/files, pinning, skin tones, categories, direct paste.

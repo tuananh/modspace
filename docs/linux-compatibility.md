@@ -1,0 +1,264 @@
+# Linux compatibility audit
+
+Status: **audit only, no fixes implemented**
+
+modspace targets Linux desktops broadly, but several parts currently assume a
+particular display server, session manager, desktop utility set, or build
+environment. The core windowing stack is delegated to MyGo and is mostly
+portable. The assumptions are concentrated in system actions, screenshot
+helpers, Wayland focus handling, and packaging.
+
+## What already travels well
+
+- Applications are discovered and launched through XDG `.desktop` entries.
+  GTK and Qt applications use the same path.
+- Config, cache, data, and theme paths use XDG directories.
+- X11 and Wayland windowing, clipboard, notifications, tray, and global
+  shortcuts are delegated to MyGo.
+- MyGo attempts the XDG GlobalShortcuts portal on Wayland.
+- Global actions use `exec.LookPath`; no user-facing action hardcodes
+  `/usr/bin/...`.
+- CPU rendering is available as a fallback to GPU rendering.
+- There is no NVIDIA- or AMD-specific code; both vendors use the same
+  MyGo/GTK/Mesa/GSK path.
+- X11 helpers degrade to no-ops when `WAYLAND_DISPLAY` is set.
+
+## High-risk assumptions
+
+### Wayland click-outside dismissal
+
+Relevant: [app.go](../app.go), [shape_other.go](../shape_other.go)
+
+The blur handler asks whether the pointer is inside the palette and whether a
+button is held:
+
+```text
+inside := pointerInWindow(l.panel)
+dragging := windowDragHeld()
+switch blurActionFor(inside, pointerButtonDown(), dragging) { ... }
+```
+
+On Wayland both pointer queries return false. The resulting action is
+`blurKeep`, so clicking another window may leave the palette open instead of
+dismissing it. It can also keep taking focus back shortly after opening.
+
+This is the clearest Wayland functional bug.
+
+### Screen locking on i3, Sway, and Hyprland
+
+Relevant: [app.go](../app.go)
+
+The current candidate order is:
+
+```text
+loginctl lock-session
+swaylock
+i3lock
+xsecurelock
+xscreensaver-command -lock
+```
+
+`loginctl lock-session` sends a session lock signal. On i3 and Sway it usually
+returns success even when no lock handler is listening. Because starting the
+command succeeds, the compositor-specific locker is never attempted.
+
+On Hyprland, `hyprlock` is missing entirely.
+
+The action can therefore report success without locking the screen.
+
+### Global shortcut failures are invisible
+
+Relevant: [app.go](../app.go)
+
+The shortcut candidates are registered through MyGo, which uses X11 grabs or
+the XDG portal. Bare Sway/Hyprland, desktops without a GlobalShortcuts portal,
+or a conflicting X11 grab can make every candidate fail.
+
+The only result is a log line:
+
+```text
+no global shortcut could be registered
+```
+
+There is no visible Preferences warning, tray state, or guidance to bind the
+compositor shortcut manually. A user can reasonably conclude that modspace is
+broken.
+
+### Power actions assume systemd/logind
+
+Relevant: [app.go](../app.go), [app.go](../app.go)
+
+Shutdown, restart, and suspend only try:
+
+```text
+systemctl ...
+loginctl ...
+```
+
+On Alpine, Void, Artix/OpenRC, and other non-systemd systems these can fail.
+`loginctl` may exist through elogind, but there is no login1 D-Bus fallback and
+no clear non-systemd message.
+
+Logout has desktop-specific commands for i3, Sway, GNOME, XFCE and Cinnamon,
+then falls back to `loginctl terminate-session`. That fallback is abrupt and
+may fail without systemd/elogind.
+
+### Screenshot helper coverage
+
+Relevant: [app.go](../app.go)
+
+Screenshots always go to:
+
+```text
+~/Pictures/modspace
+```
+
+They ignore the XDG Pictures directory (`xdg-user-dir PICTURES`), so localized
+desktops can place images in `~/Images` or another folder.
+
+The tool list only includes:
+
+```text
+grim
+import
+gnome-screenshot
+```
+
+Missing common tools:
+
+```text
+spectacle              KDE
+xfce4-screenshooter    XFCE
+cinnamon-screenshot    Cinnamon
+mate-screenshot        MATE
+```
+
+On KDE Wayland, `grim` may not be installed and Spectacle is not tried. On
+Wayland, falling through to ImageMagick's X11 `import` can also fail or capture
+the wrong display.
+
+## Medium-risk assumptions
+
+### Wayland positioning and rounded corners
+
+Relevant: [app.go](../app.go), [shape_x11.go](../shape_x11.go)
+
+The palette is positioned with `SetContentBounds` near the pointer display.
+Wayland generally does not let clients position top-level windows, so this
+depends on MyGo or the compositor. Multi-monitor placement may differ.
+
+Rounded corners are explicitly X11-only. On Wayland the app returns early and
+relies on the compositor. A frameless square window is possible on compositors
+that do not round client surfaces.
+
+### GPU is the default, with no automatic fallback
+
+Relevant: [renderer.go](../renderer.go)
+
+GPU rendering is the default. The CPU path is manual (`MYGO_GPU=0`). There is
+no vendor detection, GPU initialization test, or automatic retry with CPU.
+
+NVIDIA proprietary, older Mesa, hybrid graphics, or a broken GSK renderer can
+produce a blank or broken palette until the user finds the CPU renderer setting.
+
+This is not a vendor-specific code path, but “GPU by default” is still an
+assumption about the graphics stack.
+
+### Terminal and desktop-settings lists
+
+Relevant: [app.go](../app.go), [catalog.go](../catalog.go)
+
+The terminal chooser omits common terminals:
+
+```text
+ghostty
+qterminal
+lxterminal
+terminator
+tilix
+urxvt
+st
+guake / yakuake
+```
+
+It does not consult `$TERMINAL`.
+
+System Settings covers GNOME, KDE, XFCE, Cinnamon, MATE and LXQt. It does not
+cover Budgie, Deepin, UKUI or LXDE, though it gracefully falls back to opening
+the config directory.
+
+### Non-amd64/arm64 Linux
+
+Relevant: [shape_x11.go](../shape_x11.go), [display_wait_linux.go](../display_wait_linux.go),
+[icontheme_linux.go](../icontheme_linux.go), [x11clipboard_linux.go](../x11clipboard_linux.go)
+
+Several Linux helpers are restricted to:
+
+```text
+linux && (amd64 || arm64)
+```
+
+On linux/386, armv7, riscv64, ppc64le, etc.:
+
+- No X11 shape/pointer helpers
+- No display readiness wait
+- No native X11 PNG clipboard read
+- No GTK icon-theme lookup
+
+The rest of the app may build, but features degrade silently. The packaging
+target also names `linux-amd64` specifically.
+
+### GTK 4.14 and CGO
+
+Relevant: [README.md](../README.md), [Makefile](../Makefile)
+
+The app requires GTK 4.14 or newer through MyGo and a CGO build for QuickJS.
+
+That means:
+
+- Older distro releases cannot run it
+- Building needs a C compiler and GTK development files
+- The result is not a self-contained static binary
+- Cross-distro packaging is still amd64-oriented
+- Flatpak/Snap packaging would need their own runtime work
+
+This is a distribution assumption, not only a desktop-shell one.
+
+## Lower-risk assumptions
+
+- Color emoji fonts are assumed for weather icons and the emoji picker. Minimal
+  systems may show missing-glyph boxes.
+- The tray is optional. GNOME without a tray extension has none; failures are
+  logged.
+- Notifications fall back to logging.
+- Screenshot filenames and folders are English-only.
+- Weather time zones rely on the system tzdata.
+- X11 helpers load `libX11.so.6` and `libgtk-4.so.1` via `dlopen`; mainstream
+  distros have both, minimal systems may not.
+- Tiling and panel behavior relies on MyGo's window hints. i3, Sway and
+  Hyprland should be tested for floating, above, and focus behavior.
+- Decimal/date formatting is not localized.
+
+## Test matrix
+
+| Dimension | Cases |
+|---|---|
+| X11 | i3, XFCE, GNOME Xorg, KDE X11 |
+| Wayland | GNOME, KDE, Sway, Hyprland |
+| GPU | Intel, AMD, NVIDIA; force CPU renderer |
+| Distro | Ubuntu 24.04, Fedora, Arch, Debian 13, one non-systemd system |
+| Session | systemd-logind, elogind/non-systemd |
+| Display | single monitor, multi-monitor, HiDPI/fractional scaling |
+| Runtime | minimal Wayland without X11 libs; no tray; no color emoji font |
+
+## Hardening priorities
+
+1. Dismiss correctly on Wayland, without breaking mod+drag.
+2. Try compositor-specific lockers before `loginctl`; add `hyprlock`.
+3. Make global-shortcut failure visible and document compositor binding.
+4. Use the XDG Pictures directory and add KDE/XFCE screenshot tools.
+5. Handle non-systemd power/suspend paths or explain them clearly.
+6. Add automatic CPU renderer fallback or a startup diagnostic.
+7. Expand terminal/system-settings discovery and `$TERMINAL`.
+8. Decide whether to support Linux architectures beyond amd64/arm64.
+9. Document GTK 4.14/CGO packaging and add packaging tests.
