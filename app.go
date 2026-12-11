@@ -110,6 +110,21 @@ type launcher struct {
 	clipChosen          *ui.Signal[string]
 	clipRev             *ui.Signal[int]
 	aiOpen              *ui.Signal[bool]
+	weatherOpen         *ui.Signal[bool]
+	weatherLoading      *ui.Signal[bool]
+	weatherPicker       *ui.Signal[bool]
+	weatherSearch       *ui.Signal[string]
+	weatherResults      *ui.Signal[[]weatherPlace]
+	weatherSearching    *ui.Signal[bool]
+	weatherSelected     *ui.Signal[int]
+	weatherRev          *ui.Signal[int]
+	weatherInput        ui.Element
+	weatherData         *weatherForecast
+	weatherErr          string
+	weatherReq          int
+	weatherSearchReq    int
+	weatherChart        *ui.Bitmap
+	weatherChartKey     string
 	extOpen             *ui.Signal[bool]
 	extQuery            *ui.Signal[string]
 	extChosen           *ui.Signal[string]
@@ -259,6 +274,14 @@ func newLauncher(cfg *config, m paletteMetrics, lk *look, d mygo.Display) *launc
 		clipChosen:        ui.NewSignal(""),
 		clipRev:           ui.NewSignal(0),
 		aiOpen:            ui.NewSignal(false),
+		weatherOpen:       ui.NewSignal(false),
+		weatherLoading:    ui.NewSignal(false),
+		weatherPicker:     ui.NewSignal(false),
+		weatherSearch:     ui.NewSignal(""),
+		weatherResults:    ui.NewSignalFunc[[]weatherPlace](nil, nil),
+		weatherSearching:  ui.NewSignal(false),
+		weatherSelected:   ui.NewSignal(0),
+		weatherRev:        ui.NewSignal(0),
 		extOpen:           ui.NewSignal(false),
 		extQuery:          ui.NewSignal(""),
 		extChosen:         ui.NewSignal(""),
@@ -343,6 +366,12 @@ func (l *launcher) view() {
 			l.extScroll.ScrollTo(0, 0)
 		}
 	})
+	ui.WatchFunc(l.weatherSearch.Get, func(q, prev string) {
+		if q == prev || !l.weatherPicker.Peek() {
+			return
+		}
+		l.scheduleWeatherSearch(q)
+	}, func(a, b string) bool { return a == b })
 
 	ui.WatchFunc(l.query.Get, func(q, prev string) {
 		if q == prev {
@@ -524,6 +553,7 @@ func (l *launcher) paletteContent() {
 	l.footerBar()
 	ui.Show(func() bool { return l.extOpen.Get() }, l.extensionView)
 	ui.Show(func() bool { return l.aiOpen.Get() }, l.aiView)
+	ui.Show(func() bool { return l.weatherOpen.Get() }, l.weatherView)
 	l.overlays()
 }
 
@@ -783,6 +813,14 @@ func (l *launcher) escape() {
 		l.aiHistoryOpen.Set(false)
 		return
 	}
+	if l.weatherOpen.Peek() {
+		if l.weatherPicker.Peek() {
+			l.closeWeatherPicker()
+		} else {
+			l.closeWeather()
+		}
+		return
+	}
 	if l.extOpen.Peek() {
 		l.closeExtensionPrototype()
 		return
@@ -824,6 +862,12 @@ func (l *launcher) enter() {
 		l.runMenu(l.menuIndex.Peek())
 		return
 	}
+	if l.weatherOpen.Peek() {
+		if !l.weatherPicker.Peek() {
+			l.copyWeatherAnswer()
+		}
+		return
+	}
 	if l.extOpen.Peek() {
 		if !l.extDetailOpen.Peek() {
 			l.openExtensionProfile()
@@ -852,6 +896,10 @@ func (l *launcher) enter() {
 // move steps the selection, or the menu's highlight while one is open.
 func (l *launcher) move(by int) {
 	if l.settingsOpen.Peek() || l.about.Peek() || l.pending.Peek() != nil || l.volumeOpen.Peek() {
+		return
+	}
+	if l.weatherOpen.Peek() {
+		l.moveWeather(by)
 		return
 	}
 	if l.aiOpen.Peek() || l.extOpen.Peek() {

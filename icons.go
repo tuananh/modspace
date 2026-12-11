@@ -72,6 +72,7 @@ var (
 	glyphPin         = glyph(`<path d="M9 4h6l-1 6 4 4H6l4-4z"/><path d="M12 14v6"/>`)
 	glyphSpark       = glyph(`<path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8z"/><path d="M19 16l.8 2.2L22 19l-2.2.8L19 22l-.8-2.2L16 19l2.2-.8z"/>`)
 	glyphFlask       = glyph(`<path d="M9 3h6"/><path d="M10 3v6l-5.6 9.3A2 2 0 0 0 6.1 21h11.8a2 2 0 0 0 1.7-2.7L14 9V3"/><path d="M7.2 15h9.6"/><path d="M8.6 18h6.8"/>`)
+	glyphSun         = glyph(`<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41"/>`)
 )
 
 // iconTile draws a white glyph on its tint's gradient, the shape of an app

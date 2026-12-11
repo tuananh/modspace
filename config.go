@@ -52,6 +52,10 @@ type config struct {
 	WindowX   int  `json:"windowX,omitempty"`
 	WindowY   int  `json:"windowY,omitempty"`
 	WindowSet bool `json:"windowSet,omitempty"`
+	// WeatherPlace is the persisted default location for the Weather view.
+	WeatherPlace *weatherPlace `json:"weatherPlace,omitempty"`
+	// WeatherUnits is "c" or "f"; empty means Celsius.
+	WeatherUnits string `json:"weatherUnits,omitempty"`
 	// ExtensionsEnabled turns on the experimental Raycast extension system.
 	// It is off by default.
 	ExtensionsEnabled bool `json:"extensionsEnabled,omitempty"`
@@ -74,7 +78,7 @@ type installedExtension struct {
 }
 
 func defaultConfig() *config {
-	return &config{Version: 1, Usage: map[string]usage{}, SquareCorners: true}
+	return &config{Version: 1, Usage: map[string]usage{}, SquareCorners: true, WeatherUnits: "c"}
 }
 
 // legacyConfigPath is the old app's config, read once to migrate settings.

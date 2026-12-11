@@ -201,6 +201,16 @@ func (l *launcher) commandEntries() []entry {
 			},
 		},
 		{
+			id: "cmd:weather", kind: kindCommand, name: "Weather", subtitle: "Command",
+			glyph: glyphSun, tint: tintOrange,
+			keywords: []string{"weather", "forecast", "temperature", "rain", "climate", "humidity", "wind"},
+			keepOpen: true,
+			run: func() error {
+				l.openWeather()
+				return nil
+			},
+		},
+		{
 			id: "cmd:ai", kind: kindCommand, name: "Quick AI", subtitle: "Command",
 			glyph: glyphSpark, tint: tintPurple,
 			keywords: []string{"ai", "ask", "chat", "gpt", "llm", "assistant", "question"},
