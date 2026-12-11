@@ -484,9 +484,9 @@ func (l *launcher) listScroll() {
 					secs := l.sections.Get()
 					return len(secs) > 0 && secs[0].title == ""
 				}, func() {
-					// The query fallback has no section header; keep its first
-					// row aligned where that header used to put it.
-					ui.Spacer().Style(s.Height(m.v(18)))
+					// The query fallback has no section header; reserve the
+					// same height as one so its rows keep the usual rhythm.
+					ui.Text("\u00a0").Style(l.look.section, s.TextColor(s.Transparent)).Label("Results")
 				})
 				ui.For(l.rows, func(r listRow) string { return r.key }, func(r listRow) {
 					if r.header {
