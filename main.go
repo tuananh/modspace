@@ -8,11 +8,15 @@ package main
 import (
 	"log"
 	"os"
+	"time"
 
 	"github.com/egoist/mygo"
 )
 
 func main() {
+	if err := waitForDisplay(5 * time.Minute); err != nil {
+		log.Fatal(err)
+	}
 	launchView := parseLaunchView(os.Args[1:])
 	if !mygo.App.RequestSingleInstanceLock() {
 		return
