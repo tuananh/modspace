@@ -410,9 +410,13 @@ func (l *launcher) panelBody() {
 		ui.Show(func() bool { return l.toastMsg.Get() != nil }, l.toastOverlay)
 		// Keep the 1px stroke inside the window: the X11 shape mask is
 		// one-bit, so a stroke on the mask edge loses its antialiasing.
+		innerRadius := m.radius - m.v(1)
+		if innerRadius < 0 {
+			innerRadius = 0
+		}
 		ui.Box().Style(
 			s.Position(s.Absolute), s.Top(m.v(1)), s.Left(m.v(1)), s.Right(m.v(1)), s.Bottom(m.v(1)),
-			s.Radius(m.radius-m.v(1)),
+			s.Radius(innerRadius),
 			s.BorderWidth(m.v(1)), s.BorderColor(colors.panelBorder),
 		).IgnoreInput(true)
 	})
