@@ -392,7 +392,7 @@ func buildSections(all []entry, query string, favoritesKeys []string, cfg *confi
 			sections = append(sections, launcherSection{id: "results", title: "Results", entries: results})
 		}
 		if fallbacks := fallbackEntries(q, askAI); len(fallbacks) > 0 {
-			sections = append(sections, launcherSection{id: "fallbacks", title: "Use “" + q + "”", entries: fallbacks})
+			sections = append(sections, launcherSection{id: "fallbacks", entries: fallbacks})
 		}
 		return sections
 	}
