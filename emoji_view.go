@@ -298,30 +298,29 @@ func (l *launcher) emojiCategorySelect() {
 }
 
 // emojiHoverPill shows the hovered emoji's name without taking grid space.
-func (l *launcher) emojiHoverPill() {
+func (l *launcher) emojiFooterName(m paletteMetrics) {
 	ui.Dynamic(func() {
 		tone := l.emojiTone.Get()
-		item, ok := emojiFor(l.emojiHover.Get())
+		char := l.emojiHover.Get()
+		if char == "" {
+			char = l.emojiChosen.Get()
+		}
+		item, ok := emojiFor(char)
 		if !ok {
 			return
 		}
-		m := l.metrics
-		ui.Box().Style(
-			s.Position(s.Absolute), s.Left(0), s.Right(0),
-			s.Bottom(m.footerHeight+m.footerInset+m.v(8)),
-			s.Height(m.v(26)),
-			s.Align(s.Center), s.Justify(s.Center),
-		).IgnoreInput(true).Children(func() {
-			ui.Row().Style(
-				s.Height(m.v(26)), s.Padding(0, m.v(12)), s.Radius(m.v(13)),
-				s.Background(colors.menu),
-				s.BorderWidth(m.v(1)), s.BorderColor(colors.menuBorder),
-				s.Shadow(s.BoxShadow{Y: m.v(4), Blur: m.v(14), Color: colors.shadow}),
-				s.Align(s.Center), s.Gap(m.v(8)),
-			).Children(func() {
-				ui.Text(item.display(tone)).Style(s.FontSize(m.v(16)), s.SingleLine(true))
-				ui.Text(item.Name).Style(s.FontSize(m.v(12)), s.TextColor(colors.textSecondary), s.SingleLine(true))
-			})
+		name := strings.Title(item.Name)
+		ui.Row().Style(
+			s.Height(m.barButton), s.Padding(0, m.v(12)), s.Radius(m.barRadius),
+			s.Background(colors.controlFill),
+			s.Align(s.Center), s.Justify(s.Center), s.Gap(m.v(7)),
+			s.Cursor(s.CursorDefault), s.NoShrink(true),
+		).Label("Emoji: " + name).Children(func() {
+			ui.Text(item.display(tone)).Style(s.FontSize(m.v(16)), s.SingleLine(true))
+			ui.Text(name).Style(
+				s.FontSize(m.v(11.5)), s.TextColor(colors.textSecondary),
+				s.SingleLine(true), s.MaxWidth(m.v(280)),
+			)
 		})
 	})
 }

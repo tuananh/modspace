@@ -452,7 +452,6 @@ func (l *launcher) paletteContent() {
 	)
 	l.headerBar()
 	l.footerBar()
-	ui.Show(func() bool { return l.emojiOpen.Get() && l.emojiHover.Get() != "" }, l.emojiHoverPill)
 	ui.Show(func() bool { return l.aiOpen.Get() }, l.aiView)
 	l.overlays()
 }
@@ -564,17 +563,21 @@ func (l *launcher) headerBar() {
 func (l *launcher) footerBar() {
 	m := l.metrics
 	ui.Row().Style(l.look.footer).Children(func() {
-		// The menu circle.
-		circle := ui.Row().Style(
-			s.Width(m.barButton), s.Height(m.barButton), s.Radius(m.barRadius),
-			s.Background(colors.controlFill),
-			s.Align(s.Center), s.Justify(s.Center), s.Cursor(s.CursorPointer),
-		)
-		circle = l.glassify(circle, true)
-		circle.Role(ui.RoleButton).Label("modspace menu").Focusable().
-			OnClick(l.openOptions).
-			Children(func() {
-				ui.Icon(glyphMenu).Style(s.Width(m.v(16)), s.Height(m.v(16)), s.TextColor(colors.textPrimary))
+		ui.Show(func() bool { return l.emojiOpen.Get() },
+			func() { l.emojiFooterName(m) },
+			func() {
+				// The menu circle.
+				circle := ui.Row().Style(
+					s.Width(m.barButton), s.Height(m.barButton), s.Radius(m.barRadius),
+					s.Background(colors.controlFill),
+					s.Align(s.Center), s.Justify(s.Center), s.Cursor(s.CursorPointer),
+				)
+				circle = l.glassify(circle, true)
+				circle.Role(ui.RoleButton).Label("modspace menu").Focusable().
+					OnClick(l.openOptions).
+					Children(func() {
+						ui.Icon(glyphMenu).Style(s.Width(m.v(16)), s.Height(m.v(16)), s.TextColor(colors.textPrimary))
+					})
 			})
 
 		ui.Spacer()
