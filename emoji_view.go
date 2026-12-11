@@ -310,12 +310,14 @@ func (l *launcher) emojiFooterName(m paletteMetrics) {
 			return
 		}
 		name := strings.Title(item.Name)
-		ui.Row().Style(
+		pill := ui.Row().Style(
 			s.Height(m.barButton), s.Padding(0, m.v(12)), s.Radius(m.barRadius),
 			s.Background(colors.controlFill),
 			s.Align(s.Center), s.Justify(s.Center), s.Gap(m.v(7)),
 			s.Cursor(s.CursorDefault), s.NoShrink(true),
-		).Label("Emoji: " + name).Children(func() {
+		)
+		pill = l.glassify(pill, true)
+		pill.Label("Emoji: " + name).Children(func() {
 			ui.Text(item.display(tone)).Style(s.FontSize(m.v(16)), s.SingleLine(true))
 			ui.Text(name).Style(
 				s.FontSize(m.v(11.5)), s.TextColor(colors.textSecondary),
