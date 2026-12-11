@@ -69,6 +69,11 @@ func (l *launcher) settingsWindow() {
 	m := l.metrics
 	ui.Dynamic(func() {
 		l.themeRev.Get()
+		if activeTheme.Dark {
+			ui.Current().SetTheme(ui.DarkTheme())
+		} else {
+			ui.Current().SetTheme(ui.LightTheme())
+		}
 		l.settingsTab.Get()
 		ui.Shortcut(0, ui.KeyEscape, l.closeSettings)
 		ui.Row().Style(
@@ -103,7 +108,7 @@ func (l *launcher) settingsSidebar(m paletteMetrics) {
 		s.Background(colors.rowHover),
 	).Children(func() {
 		ui.Row().Style(s.Align(s.Center), s.Gap(m.v(10)), s.Padding(0, m.v(4), m.v(14), m.v(4))).Children(func() {
-			l.iconTile(glyphGear, tintSlate, m.v(30))
+			l.bitmapIcon(modspaceAppIcon(), m.v(30))
 			ui.Column().Style(s.Gap(m.v(1))).Children(func() {
 				ui.Text(appName).Style(s.FontSize(m.v(13.5)), s.FontWeight(s.Bold), s.TextColor(colors.textPrimary))
 				ui.Text("Preferences").Style(s.FontSize(m.v(11)), s.TextColor(colors.textTertiary))
@@ -520,16 +525,18 @@ func (l *launcher) settingsExtensions(m paletteMetrics) {
 			settingsRow(m, "Enable Extensions", "Off by default; installed extensions become launcher commands.", func() {
 				ui.Switch(enabled, "").Label("Enable Extensions")
 			})
+			warning := s.Hex("#f5a623")
 			ui.Row().Style(
 				s.Width(s.Fill), s.Padding(m.v(9), m.v(10)),
-				s.Radius(m.v(8)), s.Background(colors.controlFill),
-				s.Align(s.Start), s.Gap(m.v(8)),
+				s.Radius(m.v(8)), s.Background(s.Hex("#f5a6231a")),
+				s.BorderWidth(m.v(1)), s.BorderColor(s.Hex("#f5a62340")),
+				s.Align(s.Center), s.Gap(m.v(8)),
 			).Children(func() {
-				ui.Icon(glyphInfo).Style(s.Width(m.v(15)), s.Height(m.v(15)), s.TextColor(colors.textSecondary), s.NoShrink(true))
-				ui.Column().Style(s.Grow(1), s.Gap(m.v(2))).Children(func() {
-					ui.Text("Experimental").Style(s.FontSize(m.v(11.5)), s.FontWeight(s.Medium), s.TextColor(colors.textPrimary))
-					ui.Text("The Raycast extension runtime is incomplete. Some components and APIs, such as Forms, are not supported yet.").
-						Style(s.FontSize(m.v(11)), s.TextColor(colors.textTertiary), s.LineHeight(1.35))
+				ui.Icon(glyphFlask).Style(s.Width(m.v(17)), s.Height(m.v(17)), s.TextColor(warning), s.NoShrink(true))
+				ui.Column().Style(s.Grow(1), s.Gap(m.v(1))).Children(func() {
+					ui.Text("Experimental").Style(s.FontSize(m.v(11.5)), s.FontWeight(s.Semibold), s.TextColor(warning))
+					ui.Text("Some Raycast APIs and Forms are not supported yet.").
+						Style(s.FontSize(m.v(11)), s.TextColor(colors.textSecondary))
 				})
 			})
 		})
@@ -586,7 +593,7 @@ func (l *launcher) settingsExtensions(m paletteMetrics) {
 				}
 			})
 		})
-		ui.Text("Extensions are downloaded prebuilt from the Raycast Store. This prototype currently runs the Pokedex command.").
+		ui.Text("Extensions are downloaded prebuilt from the Raycast Store.").
 			Style(s.FontSize(m.v(11)), s.TextColor(colors.textTertiary))
 	})
 }

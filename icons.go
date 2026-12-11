@@ -71,6 +71,7 @@ var (
 	glyphGrid        = glyph(`<rect x="3.2" y="3.2" width="17.6" height="17.6" rx="3.2"/><rect x="6.9" y="6.9" width="2.2" height="2.2" rx=".6" fill="currentColor" stroke="none"/><rect x="10.9" y="6.9" width="2.2" height="2.2" rx=".6" fill="currentColor" stroke="none"/><rect x="14.9" y="6.9" width="2.2" height="2.2" rx=".6" fill="currentColor" stroke="none"/><rect x="6.9" y="10.9" width="2.2" height="2.2" rx=".6" fill="currentColor" stroke="none"/><rect x="10.9" y="10.9" width="2.2" height="2.2" rx=".6" fill="currentColor" stroke="none"/><rect x="14.9" y="10.9" width="2.2" height="2.2" rx=".6" fill="currentColor" stroke="none"/><rect x="6.9" y="14.9" width="2.2" height="2.2" rx=".6" fill="currentColor" stroke="none"/><rect x="10.9" y="14.9" width="2.2" height="2.2" rx=".6" fill="currentColor" stroke="none"/><rect x="14.9" y="14.9" width="2.2" height="2.2" rx=".6" fill="currentColor" stroke="none"/>`)
 	glyphPin         = glyph(`<path d="M9 4h6l-1 6 4 4H6l4-4z"/><path d="M12 14v6"/>`)
 	glyphSpark       = glyph(`<path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8z"/><path d="M19 16l.8 2.2L22 19l-2.2.8L19 22l-.8-2.2L16 19l2.2-.8z"/>`)
+	glyphFlask       = glyph(`<path d="M9 3h6"/><path d="M10 3v6l-5.6 9.3A2 2 0 0 0 6.1 21h11.8a2 2 0 0 0 1.7-2.7L14 9V3"/><path d="M7.2 15h9.6"/><path d="M8.6 18h6.8"/>`)
 )
 
 // iconTile draws a white glyph on its tint's gradient, the shape of an app
@@ -90,15 +91,22 @@ func (l *launcher) iconTile(g *ui.SVG, t tint, size float32) ui.Element {
 
 // appIcon draws an application's icon in the row's slot, or a letter tile
 // while the theme has no icon for it.
+func (l *launcher) bitmapIcon(icon *ui.Bitmap, size float32) ui.Element {
+	if icon == nil {
+		return l.iconTile(glyphGear, tintSlate, size)
+	}
+	return ui.Box().Style(
+		s.Width(size), s.Height(size), s.NoShrink(true),
+		s.Radius(size*l.metrics.iconRadiusRatio), s.Overflow(s.Clip),
+	).Children(func() {
+		ui.Image(icon).Style(s.Width(size), s.Height(size))
+	})
+}
+
 func (l *launcher) appIcon(e entry) ui.Element {
 	size := l.metrics.rowIcon
 	if e.icon != nil {
-		return ui.Box().Style(
-			s.Width(size), s.Height(size), s.NoShrink(true),
-			s.Radius(size*l.metrics.iconRadiusRatio), s.Overflow(s.Clip),
-		).Children(func() {
-			ui.Image(e.icon).Style(s.Width(size), s.Height(size))
-		})
+		return l.bitmapIcon(e.icon, size)
 	}
 	letter := "?"
 	for _, r := range e.name {
