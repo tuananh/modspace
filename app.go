@@ -480,6 +480,11 @@ func (l *launcher) listScroll() {
 		Children(func() {
 			ui.Column().Style(s.Width(s.Fill)).Children(func() {
 				ui.Spacer().Style(s.Height(m.headerTop + m.headerHeight - m.v(18)))
+				if secs := l.sections.Peek(); len(secs) > 0 && secs[0].title == "" {
+					// The query fallback has no section header; keep its first
+					// row aligned where that header used to put it.
+					ui.Spacer().Style(s.Height(m.v(18)))
+				}
 				ui.For(l.rows, func(r listRow) string { return r.key }, func(r listRow) {
 					if r.header {
 						ui.Text(r.title).Style(l.look.section).Label(r.title + " section")
