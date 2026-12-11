@@ -289,7 +289,7 @@ func (l *launcher) settingsAppearance(m paletteMetrics) {
 			})
 		})
 		settingsCard(m, "Theme", func() {
-			settingsRow(m, "Theme", "JSON themes; applied instantly.", func() {
+			settingsRow(m, "Theme", "modspace or Raycast JSON themes; applied instantly.", func() {
 				l.themeSelect(m)
 			})
 			settingsRow(m, "Glass", "Liquid Glass over the surface and floating UI.", func() {

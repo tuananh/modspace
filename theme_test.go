@@ -8,12 +8,12 @@ import (
 )
 
 func TestThemeCatalog(t *testing.T) {
-	for _, id := range []string{"modspace", "modspace-light", "catppuccin-mocha", "catppuccin-latte", "monokai"} {
+	for _, id := range []string{"modspace", "modspace-light", "catppuccin-mocha", "catppuccin-latte", "monokai", "github-light", "github-dark"} {
 		if _, ok := themeByID(id); !ok {
 			t.Errorf("theme %q is missing", id)
 		}
 	}
-	if len(themeCatalog) < 5 {
+	if len(themeCatalog) < 7 {
 		t.Fatalf("theme catalogue has %d themes", len(themeCatalog))
 	}
 }
@@ -99,4 +99,63 @@ func fallbackFromHex(t *testing.T, hex string) (c s.Color) {
 		t.Fatal(err)
 	}
 	return parsed.colors.panelTop
+}
+
+func TestRaycastThemeFormat(t *testing.T) {
+	data := []byte(`{
+		"author": "Catppuccin",
+		"authorUsername": "catppuccin-org",
+		"version": "1",
+		"name": "Catppuccin Mocha",
+		"appearance": "dark",
+		"colors": {
+			"background": "#1E1E2E",
+			"backgroundSecondary": "#1E1E2E",
+			"text": "#CDD6F4",
+			"selection": "#6C7086",
+			"loader": "#7F849C",
+			"red": "#F38BA8",
+			"orange": "#FAB387",
+			"yellow": "#F9E2AF",
+			"green": "#A6E3A1",
+			"blue": "#89B4FA",
+			"purple": "#B4BEFE",
+			"magenta": "#CBA6F7"
+		}
+	}`)
+	th, err := parseTheme(data, fallbackColors(), "raycast-mocha")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if th.ID != "raycast-mocha" || th.Name != "Catppuccin Mocha" || !th.Dark {
+		t.Fatalf("theme metadata = %q %q dark=%v", th.ID, th.Name, th.Dark)
+	}
+	if th.colors.panelTop != fallbackFromHex(t, "#1e1e2e") {
+		t.Error("background was not mapped to panelTop")
+	}
+	if th.colors.panelBottom != fallbackFromHex(t, "#1e1e2e") {
+		t.Error("backgroundSecondary was not mapped to panelBottom")
+	}
+	if th.colors.textPrimary != fallbackFromHex(t, "#cdd6f4") {
+		t.Error("text was not mapped to textPrimary")
+	}
+	if th.colors.accent != fallbackFromHex(t, "#89b4fa") {
+		t.Error("blue was not mapped to accent")
+	}
+	if th.colors.danger != fallbackFromHex(t, "#f38ba8") {
+		t.Error("red was not mapped to danger")
+	}
+	selection := th.colors.selection
+	if selection.R != 0x6c || selection.G != 0x70 || selection.B != 0x86 {
+		t.Errorf("selection rgb = %02x%02x%02x", selection.R, selection.G, selection.B)
+	}
+	if selection.A < 70 || selection.A > 85 {
+		t.Errorf("selection alpha = %d, want a readable translucent value", selection.A)
+	}
+	if th.colors.loader != fallbackFromHex(t, "#7f849c") {
+		t.Error("loader was not mapped to the loader role")
+	}
+	if th.colors.textSecondary == th.colors.loader {
+		t.Error("loader must not be used as body/secondary text")
+	}
 }

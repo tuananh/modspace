@@ -26,6 +26,7 @@ type themeColors struct {
 	border, borderSoft               s.Color
 	textPrimary, textSecondary       s.Color
 	textTertiary, iconMuted          s.Color
+	loader                           s.Color
 	accent, danger, dangerHover      s.Color
 	success                          s.Color
 	overlay, scrim                   s.Color
@@ -59,6 +60,7 @@ type theme struct {
 	TextSecondary string `json:"textSecondary"`
 	TextTertiary  string `json:"textTertiary"`
 	IconMuted     string `json:"iconMuted"`
+	Loader        string `json:"loader"`
 
 	Accent      string `json:"accent"`
 	Danger      string `json:"danger"`
@@ -81,7 +83,35 @@ type theme struct {
 	White        string `json:"white"`
 	Black        string `json:"black"`
 
+	// Raycast theme exports use a nested colors object. When present, these
+	// fields take precedence over the flat modspace fields.
+	Author         string        `json:"author"`
+	AuthorUsername string        `json:"authorUsername"`
+	Version        string        `json:"version"`
+	Appearance     string        `json:"appearance"`
+	RaycastColors  raycastColors `json:"colors"`
+
 	colors themeColors
+}
+
+type raycastColors struct {
+	Background          string `json:"background"`
+	BackgroundSecondary string `json:"backgroundSecondary"`
+	Text                string `json:"text"`
+	Selection           string `json:"selection"`
+	Loader              string `json:"loader"`
+	Red                 string `json:"red"`
+	Orange              string `json:"orange"`
+	Yellow              string `json:"yellow"`
+	Green               string `json:"green"`
+	Blue                string `json:"blue"`
+	Purple              string `json:"purple"`
+	Magenta             string `json:"magenta"`
+}
+
+func (r raycastColors) present() bool {
+	return r.Background != "" || r.BackgroundSecondary != "" || r.Text != "" ||
+		r.Selection != "" || r.Loader != "" || r.Red != "" || r.Blue != ""
 }
 
 var (
@@ -213,6 +243,11 @@ func parseTheme(data []byte, fallback themeColors, fileID string) (theme, error)
 	if strings.TrimSpace(th.Name) == "" {
 		th.Name = th.ID
 	}
+	if th.RaycastColors.present() {
+		th.applyRaycastColors(fallback)
+		return th, nil
+	}
+
 	c := fallback
 	parse := func(value string, target *s.Color, field string) {
 		if strings.TrimSpace(value) == "" {
@@ -239,6 +274,7 @@ func parseTheme(data []byte, fallback themeColors, fileID string) (theme, error)
 	parse(th.TextSecondary, &c.textSecondary, "textSecondary")
 	parse(th.TextTertiary, &c.textTertiary, "textTertiary")
 	parse(th.IconMuted, &c.iconMuted, "iconMuted")
+	parse(th.Loader, &c.loader, "loader")
 	parse(th.Accent, &c.accent, "accent")
 	parse(th.Danger, &c.danger, "danger")
 	parse(th.DangerHover, &c.dangerHover, "dangerHover")
@@ -257,8 +293,103 @@ func parseTheme(data []byte, fallback themeColors, fileID string) (theme, error)
 	parse(th.OnPrimary, &c.onPrimary, "onPrimary")
 	parse(th.White, &c.white, "white")
 	parse(th.Black, &c.black, "black")
+	if strings.TrimSpace(th.Loader) == "" {
+		c.loader = c.textTertiary
+	}
 	th.colors = c
 	return th, nil
+}
+
+// applyRaycastColors maps the compact Raycast theme palette onto modspace's
+// semantic colors. Raycast exposes fewer roles, so hover, borders and glass
+// are derived from its text/background/selection colors.
+func (th *theme) applyRaycastColors(fallback themeColors) {
+	rc := th.RaycastColors
+	if rc.Background == "" {
+		rc.Background = "#1e1e2e"
+	}
+	if rc.Text == "" {
+		rc.Text = "#ffffff"
+	}
+	if rc.BackgroundSecondary == "" {
+		rc.BackgroundSecondary = rc.Background
+	}
+	if rc.Selection == "" {
+		rc.Selection = rc.Text
+	}
+	if rc.Loader == "" {
+		rc.Loader = rc.Text
+	}
+	if rc.Blue == "" {
+		rc.Blue = "#89b4fa"
+	}
+	if rc.Red == "" {
+		rc.Red = "#e5484d"
+	}
+	if rc.Green == "" {
+		rc.Green = "#4ade80"
+	}
+
+	c := fallback
+	apply := func(value string, target *s.Color, alpha float32) {
+		if strings.TrimSpace(value) == "" {
+			return
+		}
+		parsed, err := s.ParseHex(value)
+		if err != nil {
+			log.Printf("modspace: theme %s: Raycast color %q: %v", th.ID, value, err)
+			return
+		}
+		if alpha > 0 && alpha < 1 {
+			parsed.A = uint8(float32(parsed.A) * alpha)
+		}
+		*target = parsed
+	}
+	dark := !strings.EqualFold(th.Appearance, "light")
+	if strings.TrimSpace(th.Appearance) == "" {
+		dark = int(fallback.panelTop.R)+int(fallback.panelTop.G)+int(fallback.panelTop.B) < 384
+	}
+	th.Dark = dark
+
+	apply(rc.Background, &c.panelTop, 0)
+	apply(rc.BackgroundSecondary, &c.panelBottom, 0)
+	apply(rc.Selection, &c.panelBorder, 0.40)
+	apply(rc.Selection, &c.selection, 0.30)
+	apply(rc.Text, &c.rowHover, 0.06)
+	apply(rc.Text, &c.menuHover, 0.12)
+	apply(rc.Text, &c.controlFill, 0.10)
+	apply(rc.Text, &c.controlHover, 0.18)
+	apply(rc.Text, &c.border, 0.18)
+	apply(rc.Text, &c.borderSoft, 0.10)
+	apply(rc.Text, &c.textPrimary, 0)
+	apply(rc.Text, &c.textSecondary, 0.78)
+	apply(rc.Text, &c.textTertiary, 0.66)
+	apply(rc.Text, &c.iconMuted, 0.55)
+	apply(rc.Loader, &c.loader, 0)
+	apply(rc.Blue, &c.accent, 0)
+	apply(rc.Red, &c.danger, 0)
+	apply(rc.Red, &c.dangerHover, 0.88)
+	apply(rc.Green, &c.success, 0)
+	if dark {
+		apply("#000000", &c.overlay, 0.55)
+		apply(rc.Background, &c.scrim, 0.82)
+	} else {
+		apply("#000000", &c.overlay, 0.25)
+		apply(rc.Background, &c.scrim, 0.82)
+	}
+	apply(rc.BackgroundSecondary, &c.card, 0)
+	apply(rc.Selection, &c.cardBorder, 0.30)
+	apply(rc.BackgroundSecondary, &c.menu, 0)
+	apply(rc.Selection, &c.menuBorder, 0.30)
+	apply("#000000", &c.shadow, 0.45)
+	apply(rc.Text, &c.tileBorder, 0.22)
+	apply(rc.Background, &c.glass, 0.35)
+	apply(rc.Blue, &c.primary, 0)
+	apply(rc.Blue, &c.primaryHover, 0.86)
+	apply(rc.Background, &c.onPrimary, 0)
+	apply("#ffffff", &c.white, 0)
+	apply("#000000", &c.black, 0)
+	th.colors = c
 }
 
 func fallbackTheme() theme {
@@ -286,6 +417,7 @@ func fallbackColors() themeColors {
 		textSecondary: s.RGBA(255, 255, 255, 0.60),
 		textTertiary:  s.RGBA(255, 255, 255, 0.40),
 		iconMuted:     s.RGBA(255, 255, 255, 0.55),
+		loader:        s.RGBA(255, 255, 255, 0.50),
 		accent:        s.Hex("#66c7ff"),
 		danger:        s.Hex("#e5484d"),
 		dangerHover:   s.Hex("#c93b3f"),

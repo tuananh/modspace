@@ -23,8 +23,8 @@ system commands, copy what you need, and get back to work.
 - **Quick AI** for a question without leaving the palette, with streaming
   Markdown answers and local chat history.
 - **Emoji picker** with categories, search, pinned emoji and skin tones.
-- **Themes**: modspace Dark and Light, Catppuccin Mocha and Latte, and
-  Monokai.
+- **Themes**: modspace Dark and Light, Catppuccin Mocha and Latte, Monokai,
+  and GitHub Light and Dark.
 - **Keyboard first**: open, search, move, launch and copy without leaving the
   keyboard.
 - **Remembers where you put it** across restarts.

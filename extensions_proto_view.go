@@ -416,7 +416,7 @@ func (l *launcher) extensionView() {
 		ui.Dynamic(func() {
 			if l.extLoading.Get() {
 				ui.Column().Style(s.Grow(1), s.Width(s.Fill), s.Align(s.Center), s.Justify(s.Center), s.Gap(m.v(12))).Children(func() {
-					ui.Spinner().Style(s.Width(m.v(24)), s.Height(m.v(24)))
+					ui.Spinner().Style(s.Width(m.v(24)), s.Height(m.v(24)), s.TextColor(colors.loader))
 					ui.Text("Loading extension…").Style(s.FontSize(m.v(13)), s.TextColor(colors.textSecondary))
 				})
 				return

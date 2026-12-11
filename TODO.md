@@ -124,6 +124,74 @@ back on the clipboard with one selection.
 - Recents survive a restart and are capped.
 - The data license is documented and tests pass without network access.
 
+## 3. File Search
+
+**Goal:** find any file under the home folder from the palette in a few
+milliseconds, with no external package, daemon or helper binary. Design:
+[docs/file-search.md](docs/file-search.md).
+
+### MVP
+
+- [ ] Build a compact filename-only index under
+      `~/.cache/modspace/file-index-v1.bin`, memory-mapped at query time.
+- [ ] Default scope is `$HOME`; allow extra folders, excluding system paths.
+- [ ] Crawl with `getdents64`, bounded parallelism and `d_type`; do not cross
+      mount points or follow symlinks.
+- [ ] Use built-in ignore rules plus `.gitignore`, `.ignore`, `.git/info/exclude`
+      and `.modignore`; prune ignored directories before opening them.
+- [ ] Index each unique name once and keep folder children contiguous.
+- [ ] Query with character masks and substring matching; rank by exact,
+      prefix, word boundary, frecency and path length.
+- [ ] Keep the top results only; never sort the whole result set.
+- [ ] Run queries on multiple cores and cancel superseded keystrokes.
+- [ ] Empty query shows recent files.
+- [ ] Add a **Search Files** command and a launcher keyword.
+- [ ] Open, reveal, copy path, copy file and Quick Look equivalents.
+- [ ] Show a native loading/progress state while the first index builds.
+- [ ] Persist the index atomically and invalidate it when scope, ignore or
+      hidden-file settings change.
+- [ ] Track inotify changes with a debounced directory re-list and overlay.
+- [ ] Degrade to periodic rebuild when inotify is unavailable or overflows.
+- [ ] Keep all filesystem work off the UI thread.
+- [ ] Add a Preferences section for scopes, hidden files, ignore patterns and
+      rebuilding the index.
+
+### Performance targets
+
+- [ ] 1M-entry cold crawl under 5 s.
+- [ ] Warm query under 5 ms; single-term query under 3 ms.
+- [ ] Live update under 20 ms.
+- [ ] 1M-entry index under 12 MB and resident index under 40 MB.
+- [ ] Benchmark 100k, 500k and 1M synthetic trees plus a real home snapshot.
+
+### Decisions
+
+- [ ] Filename search only in v1. Content search is separate.
+- [ ] Own Go index; no embedded or system `plocate`, `fd` or `ripgrep`.
+- [ ] Do not embed plocate helpers. Its GPL/process model and lack of live
+      updates conflict with the palette; add Go trigram posting lists later
+      if whole-disk scale is required.
+- [ ] Crawler stays in-process initially; add a same-binary helper mode only
+      if peak crawl memory proves disruptive.
+- [ ] Store one index file, not a database.
+
+### Later
+
+- [ ] Content search through a separate on-demand scanner.
+- [ ] Trigram posting lists for tens of millions of files.
+- [ ] fanotify path for very large trees.
+- [ ] Network and removable scopes.
+- [ ] File-type filters and saved searches.
+
+### Done when
+
+- Typing in the palette returns ranked file hits within the target latency.
+- New, renamed and deleted files appear without a manual rebuild.
+- No external binary or daemon is required.
+- The index is local, permission-safe and survives restarts.
+- Tests cover crawl, ignore rules, ranking, invalidation, overflow recovery
+  and concurrent queries.
+
 ## Shared plumbing
 
 - [ ] **Clipboard abstraction:** one pair of functions for reading and
