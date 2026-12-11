@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"fmt"
+	"os"
 	"slices"
 	"strings"
 	"time"
@@ -116,6 +117,7 @@ func (l *launcher) settingsSidebar(m paletteMetrics) {
 		l.settingsTabButton(m, "appearance", "Appearance", glyphSliders)
 		l.settingsTabButton(m, "applications", "Applications", glyphGrid)
 		l.settingsTabButton(m, "ai", "AI", glyphSpark)
+		l.settingsTabButton(m, "extensions", "Extensions", glyphGlobe)
 		l.settingsTabButton(m, "data", "Data", glyphInfo)
 		ui.Spacer()
 		ui.Text(appName+" "+appVersion).Style(
@@ -161,6 +163,8 @@ func (l *launcher) settingsHeader(m paletteMetrics) {
 		title, description = "Applications", "Installed applications and rescanning."
 	case "ai":
 		title, description = "AI", "Connect Quick AI to an OpenAI-compatible endpoint."
+	case "extensions":
+		title, description = "Extensions", "Install and run Raycast extensions."
 	case "data":
 		title, description = "Data", "Configuration and local state."
 	}
@@ -186,6 +190,8 @@ func (l *launcher) settingsContent() {
 		l.settingsApplications(m)
 	case "ai":
 		l.settingsAI(m)
+	case "extensions":
+		l.settingsExtensions(m)
 	case "data":
 		l.settingsData(m)
 	default:
@@ -457,6 +463,137 @@ func (l *launcher) settingsApplications(m paletteMetrics) {
 			s.FontSize(m.v(11.5)), s.TextColor(colors.textTertiary), s.MinHeight(m.v(16)),
 		)
 	})
+}
+
+func (l *launcher) settingsExtensions(m paletteMetrics) {
+	enabled := ui.NewSignal(l.cfg.ExtensionsEnabled)
+	urlInput := ui.NewSignal("")
+	status := ui.NewSignal("")
+	revision := ui.NewSignal(0)
+
+	ui.Watch(enabled.Get, func(on, prev bool) {
+		if on == prev {
+			return
+		}
+		l.cfg.ExtensionsEnabled = on
+		_ = l.cfg.save()
+		if !on {
+			l.closeExtensionPrototype()
+			l.extRuntime = nil
+			if l.extWorker != nil {
+				l.extWorker.Close()
+				l.extWorker = nil
+			}
+		}
+		l.refreshExtensionCommands()
+	})
+
+	install := func() {
+		raw := strings.TrimSpace(urlInput.Peek())
+		if raw == "" {
+			status.Set("Paste a Raycast Store URL first.")
+			return
+		}
+		status.Set("Downloading and installing…")
+		go func() {
+			ext, err := installRaycastExtension(raw)
+			if l.settings == nil {
+				return
+			}
+			l.settings.Update(func() {
+				if err != nil {
+					status.Set(err.Error())
+					return
+				}
+				l.cfg.installExtension(ext)
+				if l.cfg.ExtensionsEnabled {
+					l.refreshExtensionCommands()
+				}
+				revision.Update(func(n int) int { return n + 1 })
+				status.Set("Installed " + ext.Name + ". " + map[bool]string{true: "Extensions are enabled.", false: "Enable extensions to use it."}[l.cfg.ExtensionsEnabled])
+			})
+		}()
+	}
+
+	ui.Column().Style(s.Width(s.Fill), s.Gap(m.v(14))).Children(func() {
+		settingsCard(m, "Extension System", func() {
+			settingsRow(m, "Enable Extensions", "Off by default; installed extensions become launcher commands.", func() {
+				ui.Switch(enabled, "").Label("Enable Extensions")
+			})
+			ui.Row().Style(
+				s.Width(s.Fill), s.Padding(m.v(9), m.v(10)),
+				s.Radius(m.v(8)), s.Background(colors.controlFill),
+				s.Align(s.Start), s.Gap(m.v(8)),
+			).Children(func() {
+				ui.Icon(glyphInfo).Style(s.Width(m.v(15)), s.Height(m.v(15)), s.TextColor(colors.textSecondary), s.NoShrink(true))
+				ui.Column().Style(s.Grow(1), s.Gap(m.v(2))).Children(func() {
+					ui.Text("Experimental").Style(s.FontSize(m.v(11.5)), s.FontWeight(s.Medium), s.TextColor(colors.textPrimary))
+					ui.Text("The Raycast extension runtime is incomplete. Some components and APIs, such as Forms, are not supported yet.").
+						Style(s.FontSize(m.v(11)), s.TextColor(colors.textTertiary), s.LineHeight(1.35))
+				})
+			})
+		})
+		settingsCard(m, "Install from URL", func() {
+			settingsRow(m, "Raycast Store URL", "Example: https://www.raycast.com/anhthang/pokedex", func() {
+				ui.Row().Style(s.Align(s.Center), s.Gap(m.v(8))).Children(func() {
+					in := ui.TextInput(urlInput).
+						Placeholder("https://www.raycast.com/anhthang/pokedex").
+						Label("Raycast Store URL")
+					in.Style(
+						s.Width(m.v(360)), s.Height(m.v(30)), s.Padding(0, m.v(9)),
+						s.Radius(m.v(7)), s.Background(colors.controlFill),
+						s.BorderWidth(m.v(1)), s.BorderColor(colors.borderSoft),
+						s.FontSize(m.v(12)),
+					)
+					settingsButton(m, "Install", install)
+				})
+			})
+			ui.Text(func() string { return status.Get() }).Style(
+				s.FontSize(m.v(11.5)), s.TextColor(colors.textTertiary), s.MinHeight(m.v(16)),
+			)
+		})
+		settingsCard(m, "Installed", func() {
+			ui.Dynamic(func() {
+				revision.Get()
+				exts := l.cfg.Extensions
+				if len(exts) == 0 {
+					ui.Text("No extensions installed.").Style(s.FontSize(m.v(12)), s.TextColor(colors.textTertiary))
+					return
+				}
+				for _, ext := range exts {
+					ext := ext
+					ui.Row().Style(s.Width(s.Fill), s.Align(s.Center), s.Gap(m.v(10)), s.Padding(m.v(5), 0)).Children(func() {
+						ui.Icon(glyphGlobe).Style(s.Width(m.v(16)), s.Height(m.v(16)), s.TextColor(colors.textSecondary))
+						ui.Column().Style(s.Grow(1), s.Gap(m.v(1))).Children(func() {
+							ui.Text(ext.Name).Style(s.FontSize(m.v(12.5)), s.FontWeight(s.Medium), s.TextColor(colors.textPrimary))
+							ui.Text(ext.URL).Style(s.FontSize(m.v(10.5)), s.TextColor(colors.textTertiary), s.SingleLine(true))
+						})
+						settingsButton(m, "Remove", func() {
+							l.cfg.removeExtension(ext.Slug)
+							_ = os.RemoveAll(ext.Dir)
+							if l.extRuntime != nil {
+								l.closeExtensionPrototype()
+								l.extRuntime = nil
+							}
+							if l.extWorker != nil {
+								l.extWorker.Close()
+								l.extWorker = nil
+							}
+							l.refreshExtensionCommands()
+							revision.Update(func(n int) int { return n + 1 })
+						})
+					})
+				}
+			})
+		})
+		ui.Text("Extensions are downloaded prebuilt from the Raycast Store. This prototype currently runs the Pokedex command.").
+			Style(s.FontSize(m.v(11)), s.TextColor(colors.textTertiary))
+	})
+}
+
+func (l *launcher) refreshExtensionCommands() {
+	l.commands = l.commandEntries()
+	l.reloadApps(false)
 }
 
 func (l *launcher) settingsData(m paletteMetrics) {

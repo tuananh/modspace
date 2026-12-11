@@ -3,6 +3,7 @@ package main
 import (
 	"log"
 	"os"
+	"path/filepath"
 	"slices"
 	"sort"
 	"strings"
@@ -135,11 +136,50 @@ func (l *launcher) loadIcons(entries []entry) []entry {
 	return out
 }
 
+func extensionCommandIcon(dir, manifestIcon string, commandIcon any) *ui.Bitmap {
+	icon := extensionIconString(commandIcon)
+	if icon == "" {
+		icon = manifestIcon
+	}
+	if icon == "" {
+		icon = "icon.png"
+	}
+	for _, base := range []string{filepath.Join(dir, "assets"), dir} {
+		path := icon
+		if !filepath.IsAbs(path) {
+			path = filepath.Join(base, filepath.FromSlash(icon))
+		}
+		data, err := os.ReadFile(path)
+		if err != nil {
+			continue
+		}
+		bmp, err := ui.DecodeBitmapScaled(data, 64)
+		if err == nil {
+			return bmp
+		}
+	}
+	return nil
+}
+
+func extensionIconString(value any) string {
+	switch icon := value.(type) {
+	case string:
+		return icon
+	case map[string]any:
+		for _, key := range []string{"source", "light", "dark"} {
+			if s, ok := icon[key].(string); ok && s != "" {
+				return s
+			}
+		}
+	}
+	return ""
+}
+
 // commandEntries is modspace's own command set: system actions, settings and the
 // launcher itself.
 func (l *launcher) commandEntries() []entry {
 	home, _ := os.UserHomeDir()
-	return []entry{
+	entries := []entry{
 		{
 			id: "cmd:clipboard", kind: kindCommand, name: "Clipboard History", subtitle: "Command",
 			glyph: glyphClipboard, tint: tintIndigo,
@@ -375,6 +415,40 @@ func (l *launcher) commandEntries() []entry {
 			},
 		},
 	}
+	if l.cfg.ExtensionsEnabled {
+		for _, ext := range l.cfg.Extensions {
+			manifest, err := readExtensionManifest(ext.Dir)
+			if err != nil {
+				continue
+			}
+			for _, command := range manifest.Commands {
+				if command.DisabledByDefault || command.Mode != "view" || command.Name == "" {
+					continue
+				}
+				ext, command := ext, command
+				title := command.Title
+				if title == "" {
+					title = command.Name
+				}
+				entries = append(entries, entry{
+					id:       "extension:" + ext.Slug + "/" + command.Name,
+					kind:     kindCommand,
+					name:     title,
+					subtitle: manifest.Title,
+					glyph:    glyphGlobe,
+					icon:     extensionCommandIcon(ext.Dir, manifest.Icon, command.Icon),
+					tint:     tintRed,
+					keywords: []string{ext.Name, ext.Slug, command.Name, "extension", "raycast"},
+					keepOpen: true,
+					run: func() error {
+						l.openExtensionCommand(ext.Dir, command.Name, manifest.Title, title, ext.Slug)
+						return nil
+					},
+				})
+			}
+		}
+	}
+	return entries
 }
 
 // buildSections lays out what the palette shows for a query: Favorites and

@@ -121,6 +121,8 @@ func (l *launcher) appIcon(e entry) ui.Element {
 // entryIcon is a row's leading slot, always the same size whatever fills it.
 func (l *launcher) entryIcon(e entry) ui.Element {
 	switch {
+	case e.icon != nil:
+		return l.appIcon(e)
 	case e.kind == kindApp:
 		return l.appIcon(e)
 	case e.glyph != nil:

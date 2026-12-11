@@ -13,12 +13,15 @@ import (
 	"os/exec"
 	"path/filepath"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/egoist/mygo"
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/egoist/mygo/ui/markdown"
+
+	"modspace/raycastproto"
 )
 
 const (
@@ -81,47 +84,85 @@ type launcher struct {
 	look    *look
 	display mygo.Display
 
-	entries       *ui.Signal[[]entry]
-	query         *ui.Signal[string]
-	loading       *ui.Signal[bool]
-	favorites     *ui.Signal[[]string]
-	chosen        *ui.Signal[string]
-	usageRev      *ui.Signal[int]
-	menu          *ui.Signal[menuKind]
-	menuIndex     *ui.Signal[int]
-	about         *ui.Signal[bool]
-	settingsOpen  *ui.Signal[bool]
-	settingsTab   *ui.Signal[string]
-	pending       *ui.Signal[*confirmRequest]
-	volumeOpen    *ui.Signal[bool]
-	volumeDraft   *ui.Signal[string]
-	emojiOpen     *ui.Signal[bool]
-	emojiCategory *ui.Signal[string]
-	emojiTone     *ui.Signal[string]
-	emojiChosen   *ui.Signal[string]
-	emojiHover    *ui.Signal[string]
-	emojiPinsRev  *ui.Signal[int]
-	emojiMemo     *ui.Memo[emojiResults]
-	clipOpen      *ui.Signal[bool]
-	clipFilter    *ui.Signal[string]
-	clipChosen    *ui.Signal[string]
-	clipRev       *ui.Signal[int]
-	aiOpen        *ui.Signal[bool]
-	aiMessages    *ui.Signal[[]aiMessage]
-	aiBusy        *ui.Signal[bool]
-	aiError       *ui.Signal[string]
-	aiModel       *ui.Signal[string]
-	aiReasoning   *ui.Signal[string]
-	aiHistoryOpen *ui.Signal[bool]
-	aiChats       *ui.Signal[[]aiChat]
-	aiChatID      string
-	aiCancel      context.CancelFunc
-	aiInput       ui.Element
-	aiScroll      *ui.ScrollState
-	aiMarkdown    markdown.Options
-	aiStream      func(context.Context, *config, []aiMessage, func(string)) error
-	themeRev      *ui.Signal[int]
-	toastMsg      *ui.Signal[*toast]
+	entries             *ui.Signal[[]entry]
+	query               *ui.Signal[string]
+	loading             *ui.Signal[bool]
+	favorites           *ui.Signal[[]string]
+	chosen              *ui.Signal[string]
+	usageRev            *ui.Signal[int]
+	menu                *ui.Signal[menuKind]
+	menuIndex           *ui.Signal[int]
+	about               *ui.Signal[bool]
+	settingsOpen        *ui.Signal[bool]
+	settingsTab         *ui.Signal[string]
+	pending             *ui.Signal[*confirmRequest]
+	volumeOpen          *ui.Signal[bool]
+	volumeDraft         *ui.Signal[string]
+	emojiOpen           *ui.Signal[bool]
+	emojiCategory       *ui.Signal[string]
+	emojiTone           *ui.Signal[string]
+	emojiChosen         *ui.Signal[string]
+	emojiHover          *ui.Signal[string]
+	emojiPinsRev        *ui.Signal[int]
+	emojiMemo           *ui.Memo[emojiResults]
+	clipOpen            *ui.Signal[bool]
+	clipFilter          *ui.Signal[string]
+	clipChosen          *ui.Signal[string]
+	clipRev             *ui.Signal[int]
+	aiOpen              *ui.Signal[bool]
+	extOpen             *ui.Signal[bool]
+	extQuery            *ui.Signal[string]
+	extChosen           *ui.Signal[string]
+	extImageRev         *ui.Signal[int]
+	extLoading          *ui.Signal[bool]
+	extDetailOpen       *ui.Signal[bool]
+	extDetailRev        *ui.Signal[int]
+	extDataRev          *ui.Signal[int]
+	extScroll           *ui.ScrollState
+	extInput            ui.Element
+	extRuntime          *raycastproto.Extension
+	extWorker           *raycastproto.Worker
+	extMons             []raycastproto.Mon
+	extImages           map[string]ui.ImageSource
+	extRequested        map[string]bool
+	extDetailInfo       raycastproto.DetailData
+	extDetailKey        string
+	extDetailImage      string
+	extProfileReq       int
+	extProfiles         map[string]extensionProfile
+	extFilters          []raycastproto.Filter
+	extFilterValue      string
+	extFilterTitle      string
+	extFilterHandler    string
+	extFilterOpen       *ui.Signal[bool]
+	extColumns          int
+	extPlaceholder      string
+	extKind             string
+	extShowingDetail    bool
+	extSelectionHandler string
+	extExtensionName    string
+	extCommandTitle     string
+	extDir              string
+	extCommandName      string
+	extLoadID           int
+	aiMessages          *ui.Signal[[]aiMessage]
+	aiBusy              *ui.Signal[bool]
+	aiError             *ui.Signal[string]
+	aiModel             *ui.Signal[string]
+	aiReasoning         *ui.Signal[string]
+	aiHistoryOpen       *ui.Signal[bool]
+	aiChats             *ui.Signal[[]aiChat]
+	aiChatID            string
+	aiCancel            context.CancelFunc
+	aiInput             ui.Element
+	aiScroll            *ui.ScrollState
+	aiMarkdown          markdown.Options
+	extMarkdown         markdown.Options
+	extMarkdownImages   map[string]ui.ImageSource
+	extMarkdownMu       sync.Mutex
+	aiStream            func(context.Context, *config, []aiMessage, func(string)) error
+	themeRev            *ui.Signal[int]
+	toastMsg            *ui.Signal[*toast]
 
 	sections         *ui.Memo[[]launcherSection]
 	rows             *ui.Memo[[]listRow]
@@ -188,63 +229,78 @@ func newLauncher(cfg *config, m paletteMetrics, lk *look, d mygo.Display) *launc
 		lk = newLook(m)
 	}
 	l := &launcher{
-		cfg:            cfg,
-		metrics:        m,
-		look:           lk,
-		display:        d,
-		entries:        ui.NewSignalFunc[[]entry]([]entry{}, nil),
-		query:          ui.NewSignal(""),
-		loading:        ui.NewSignal(true),
-		favorites:      ui.NewSignalFunc[[]string](append([]string(nil), cfg.Favorites...), nil),
-		chosen:         ui.NewSignal(""),
-		usageRev:       ui.NewSignal(0),
-		menu:           ui.NewSignal(menuNone),
-		menuIndex:      ui.NewSignal(0),
-		about:          ui.NewSignal(false),
-		settingsOpen:   ui.NewSignal(false),
-		settingsTab:    ui.NewSignal("general"),
-		pending:        ui.NewSignal[*confirmRequest](nil),
-		volumeOpen:     ui.NewSignal(false),
-		volumeDraft:    ui.NewSignal(""),
-		emojiOpen:      ui.NewSignal(false),
-		emojiCategory:  ui.NewSignal("all"),
-		emojiTone:      ui.NewSignal(normalizeEmojiTone(cfg.EmojiTone)),
-		emojiChosen:    ui.NewSignal(""),
-		emojiHover:     ui.NewSignal(""),
-		emojiPinsRev:   ui.NewSignal(0),
-		emojiEls:       map[string]ui.Element{},
-		clipOpen:       ui.NewSignal(false),
-		clipFilter:     ui.NewSignal(""),
-		clipChosen:     ui.NewSignal(""),
-		clipRev:        ui.NewSignal(0),
-		aiOpen:         ui.NewSignal(false),
-		aiMessages:     ui.NewSignalFunc[[]aiMessage]([]aiMessage{}, nil),
-		aiBusy:         ui.NewSignal(false),
-		aiError:        ui.NewSignal(""),
-		aiModel:        ui.NewSignal(aiModel(cfg)),
-		aiReasoning:    ui.NewSignal(aiReasoning(cfg)),
-		aiHistoryOpen:  ui.NewSignal(false),
-		aiChats:        ui.NewSignalFunc[[]aiChat](loadAIChats(), nil),
-		aiStream:       streamAI,
-		clipEls:        map[string]ui.Element{},
-		clipReadText:   mygo.Clipboard.ReadText,
-		clipReadFiles:  mygo.Clipboard.ReadFiles,
-		clipReadPNG:    readClipboardPNG,
-		clipWriteText:  mygo.Clipboard.WriteText,
-		clipWriteFiles: mygo.Clipboard.WriteFiles,
-		clipWriteImage: mygo.Clipboard.WriteImage,
-		themeRev:       ui.NewSignal(0),
-		toastMsg:       ui.NewSignal[*toast](nil),
-		rowEls:         map[string]ui.Element{},
-		iconCache:      map[string]*ui.Bitmap{},
-		iconTheme:      "default",
-		now:            time.Now,
-		launchApp:      mygo.Shell.LaunchApp,
-		openExternal:   mygo.Shell.OpenExternal,
-		openPath:       mygo.Shell.OpenPath,
-		openAtLogin:    mygo.App.OpenAtLogin,
-		setOpenAtLogin: mygo.App.SetOpenAtLogin,
-		after:          func(d time.Duration, fn func()) { time.AfterFunc(d, fn) },
+		cfg:               cfg,
+		metrics:           m,
+		look:              lk,
+		display:           d,
+		entries:           ui.NewSignalFunc[[]entry]([]entry{}, nil),
+		query:             ui.NewSignal(""),
+		loading:           ui.NewSignal(true),
+		favorites:         ui.NewSignalFunc[[]string](append([]string(nil), cfg.Favorites...), nil),
+		chosen:            ui.NewSignal(""),
+		usageRev:          ui.NewSignal(0),
+		menu:              ui.NewSignal(menuNone),
+		menuIndex:         ui.NewSignal(0),
+		about:             ui.NewSignal(false),
+		settingsOpen:      ui.NewSignal(false),
+		settingsTab:       ui.NewSignal("general"),
+		pending:           ui.NewSignal[*confirmRequest](nil),
+		volumeOpen:        ui.NewSignal(false),
+		volumeDraft:       ui.NewSignal(""),
+		emojiOpen:         ui.NewSignal(false),
+		emojiCategory:     ui.NewSignal("all"),
+		emojiTone:         ui.NewSignal(normalizeEmojiTone(cfg.EmojiTone)),
+		emojiChosen:       ui.NewSignal(""),
+		emojiHover:        ui.NewSignal(""),
+		emojiPinsRev:      ui.NewSignal(0),
+		emojiEls:          map[string]ui.Element{},
+		clipOpen:          ui.NewSignal(false),
+		clipFilter:        ui.NewSignal(""),
+		clipChosen:        ui.NewSignal(""),
+		clipRev:           ui.NewSignal(0),
+		aiOpen:            ui.NewSignal(false),
+		extOpen:           ui.NewSignal(false),
+		extQuery:          ui.NewSignal(""),
+		extChosen:         ui.NewSignal(""),
+		extImageRev:       ui.NewSignal(0),
+		extLoading:        ui.NewSignal(false),
+		extDetailOpen:     ui.NewSignal(false),
+		extDetailRev:      ui.NewSignal(0),
+		extDataRev:        ui.NewSignal(0),
+		extFilterOpen:     ui.NewSignal(false),
+		extColumns:        6,
+		extDetailKey:      "",
+		extProfiles:       map[string]extensionProfile{},
+		extMarkdownImages: map[string]ui.ImageSource{},
+		extImages:         map[string]ui.ImageSource{},
+		extRequested:      map[string]bool{},
+		aiMessages:        ui.NewSignalFunc[[]aiMessage]([]aiMessage{}, nil),
+		aiBusy:            ui.NewSignal(false),
+		aiError:           ui.NewSignal(""),
+		aiModel:           ui.NewSignal(aiModel(cfg)),
+		aiReasoning:       ui.NewSignal(aiReasoning(cfg)),
+		aiHistoryOpen:     ui.NewSignal(false),
+		aiChats:           ui.NewSignalFunc[[]aiChat](loadAIChats(), nil),
+		aiStream:          streamAI,
+		clipEls:           map[string]ui.Element{},
+		clipReadText:      mygo.Clipboard.ReadText,
+		clipReadFiles:     mygo.Clipboard.ReadFiles,
+		clipReadPNG:       readClipboardPNG,
+		clipWriteText:     mygo.Clipboard.WriteText,
+		clipWriteFiles:    mygo.Clipboard.WriteFiles,
+		clipWriteImage:    mygo.Clipboard.WriteImage,
+		themeRev:          ui.NewSignal(0),
+		toastMsg:          ui.NewSignal[*toast](nil),
+		rowEls:            map[string]ui.Element{},
+		iconCache:         map[string]*ui.Bitmap{},
+		iconTheme:         "default",
+		now:               time.Now,
+		launchApp:         mygo.Shell.LaunchApp,
+		openExternal:      mygo.Shell.OpenExternal,
+		openPath:          mygo.Shell.OpenPath,
+		openAtLogin:       mygo.App.OpenAtLogin,
+		setOpenAtLogin:    mygo.App.SetOpenAtLogin,
+		after:             func(d time.Duration, fn func()) { time.AfterFunc(d, fn) },
 		setSystemTheme: func(dark bool) {
 			if dark {
 				mygo.Theme.SetSource(mygo.ThemeDark)
@@ -281,13 +337,19 @@ func (l *launcher) view() {
 	}, emojiResultsEqual)
 	l.scroll = ui.NewScrollState()
 	l.aiScroll = ui.NewScrollState()
+	l.extScroll = ui.NewScrollState()
+	ui.Watch(l.extQuery.Get, func(_, _ string) {
+		if l.extScroll != nil {
+			l.extScroll.ScrollTo(0, 0)
+		}
+	})
 
 	ui.WatchFunc(l.query.Get, func(q, prev string) {
 		if q == prev {
 			return
 		}
 		l.menu.Set(menuNone)
-		if l.aiOpen.Peek() {
+		if l.aiOpen.Peek() || l.extOpen.Peek() {
 			return
 		}
 		if l.clipOpen.Peek() {
@@ -460,6 +522,7 @@ func (l *launcher) paletteContent() {
 	)
 	l.headerBar()
 	l.footerBar()
+	ui.Show(func() bool { return l.extOpen.Get() }, l.extensionView)
 	ui.Show(func() bool { return l.aiOpen.Get() }, l.aiView)
 	l.overlays()
 }
@@ -720,6 +783,10 @@ func (l *launcher) escape() {
 		l.aiHistoryOpen.Set(false)
 		return
 	}
+	if l.extOpen.Peek() {
+		l.closeExtensionPrototype()
+		return
+	}
 	if l.aiOpen.Peek() {
 		l.closeAI()
 		return
@@ -757,6 +824,12 @@ func (l *launcher) enter() {
 		l.runMenu(l.menuIndex.Peek())
 		return
 	}
+	if l.extOpen.Peek() {
+		if !l.extDetailOpen.Peek() {
+			l.openExtensionProfile()
+		}
+		return
+	}
 	if l.aiOpen.Peek() {
 		l.submitAI()
 		return
@@ -781,7 +854,7 @@ func (l *launcher) move(by int) {
 	if l.settingsOpen.Peek() || l.about.Peek() || l.pending.Peek() != nil || l.volumeOpen.Peek() {
 		return
 	}
-	if l.aiOpen.Peek() {
+	if l.aiOpen.Peek() || l.extOpen.Peek() {
 		return
 	}
 	if l.menu.Peek() != menuNone {
@@ -933,6 +1006,17 @@ func (l *launcher) toggleActions() {
 	}
 	if l.menu.Peek() == menuActions {
 		l.menu.Set(menuNone)
+		return
+	}
+	if l.extOpen.Peek() {
+		items := l.extensionActionMenu()
+		if len(items) == 0 {
+			l.showToast("Select a Pokémon first", toastPlain)
+			return
+		}
+		l.menuItems = items
+		l.menuIndex.Set(0)
+		l.menu.Set(menuActions)
 		return
 	}
 	if l.aiOpen.Peek() {
@@ -1410,6 +1494,7 @@ func (l *launcher) show() {
 	l.emojiCategory.Set("all")
 	l.clipOpen.Set(false)
 	l.closeAIState()
+	l.extOpen.Set(false)
 	l.query.Set("")
 	l.menu.Set(menuNone)
 	l.about.Set(false)
@@ -1445,6 +1530,7 @@ func (l *launcher) hide() {
 	l.emojiHover.Set("")
 	l.clipOpen.Set(false)
 	l.closeAIState()
+	l.extOpen.Set(false)
 	l.saveWindowPosition()
 	if l.panel != nil {
 		l.panel.Hide()

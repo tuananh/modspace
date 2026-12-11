@@ -48,15 +48,27 @@ fmt:
 check: vet test
 
 ## package: build the .deb, .rpm, PKGBUILD and archive in build/
+## (requires a CGO-capable mygo build; currently QuickJS means this target is not used by install)
 package:
 	$(GO) tool mygo build
 
-## install: package, then install to /usr/bin (asks for sudo)
-install: package
-	$(SUDO) install -Dm755 $(PACKAGE_DIR)/modspace $(DESTDIR)$(BINDIR)/modspace
-	$(SUDO) install -Dm644 $(PACKAGE_DIR)/modspace.desktop $(DESTDIR)$(DATADIR)/applications/modspace.desktop
-	$(SUDO) install -Dm644 $(PACKAGE_DIR)/modspace-256x256.png $(DESTDIR)$(DATADIR)/icons/hicolor/256x256/apps/modspace.png
-	$(SUDO) install -Dm644 $(PACKAGE_DIR)/modspace-512x512.png $(DESTDIR)$(DATADIR)/icons/hicolor/512x512/apps/modspace.png
+## install: build with CGO, then install to /usr/bin (asks for sudo)
+install: build
+	@mkdir -p $(BUILD_DIR)
+	@printf '%s\n' \
+		'[Desktop Entry]' \
+		'Type=Application' \
+		'Name=modspace' \
+		'Comment=A dead simple app launcher for Linux' \
+		'Exec=modspace' \
+		'Icon=modspace' \
+		'Categories=Utility;' \
+		'Terminal=false' \
+		'StartupWMClass=modspace' > $(BUILD_DIR)/modspace.desktop
+	$(SUDO) install -Dm755 $(BIN) $(DESTDIR)$(BINDIR)/modspace
+	$(SUDO) install -Dm644 $(BUILD_DIR)/modspace.desktop $(DESTDIR)$(DATADIR)/applications/modspace.desktop
+	$(SUDO) install -Dm644 resources/icon.png $(DESTDIR)$(DATADIR)/icons/hicolor/256x256/apps/modspace.png
+	$(SUDO) install -Dm644 resources/icon.png $(DESTDIR)$(DATADIR)/icons/hicolor/512x512/apps/modspace.png
 	-$(SUDO) gtk-update-icon-cache -q -t -f $(DESTDIR)$(DATADIR)/icons/hicolor 2>/dev/null
 	-$(SUDO) update-desktop-database $(DESTDIR)$(DATADIR)/applications 2>/dev/null
 	@echo "Installed modspace: $(DESTDIR)$(BINDIR)/modspace"

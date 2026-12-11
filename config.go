@@ -52,12 +52,25 @@ type config struct {
 	WindowX   int  `json:"windowX,omitempty"`
 	WindowY   int  `json:"windowY,omitempty"`
 	WindowSet bool `json:"windowSet,omitempty"`
+	// ExtensionsEnabled turns on the experimental Raycast extension system.
+	// It is off by default.
+	ExtensionsEnabled bool `json:"extensionsEnabled,omitempty"`
+	// Extensions are installed extension records.
+	Extensions []installedExtension `json:"extensions,omitempty"`
 	// Seeded records that the first run suggested favorites, so removing
 	// every favorite does not bring them back.
 	Seeded bool `json:"seeded,omitempty"`
 
 	path string
 	mu   sync.Mutex
+}
+
+type installedExtension struct {
+	URL     string `json:"url"`
+	Slug    string `json:"slug"`
+	Name    string `json:"name"`
+	Dir     string `json:"dir,omitempty"`
+	Command string `json:"command,omitempty"`
 }
 
 func defaultConfig() *config {
@@ -138,6 +151,33 @@ func loadConfig(path string) *config {
 	}
 	c.Favorites = dedupeStrings(c.Favorites)
 	return c
+}
+
+func (c *config) hasExtension(slug string) bool {
+	for _, ext := range c.Extensions {
+		if ext.Slug == slug {
+			return true
+		}
+	}
+	return false
+}
+
+func (c *config) installExtension(ext installedExtension) {
+	if ext.Slug == "" || c.hasExtension(ext.Slug) {
+		return
+	}
+	c.Extensions = append(c.Extensions, ext)
+	_ = c.save()
+}
+
+func (c *config) removeExtension(slug string) {
+	for i, ext := range c.Extensions {
+		if ext.Slug == slug {
+			c.Extensions = append(c.Extensions[:i], c.Extensions[i+1:]...)
+			_ = c.save()
+			return
+		}
+	}
 }
 
 // save writes the state through a temporary file so a crash cannot leave a
