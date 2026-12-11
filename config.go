@@ -33,6 +33,8 @@ type config struct {
 	Glass string `json:"glass,omitempty"`
 	// Renderer is "gpu" (the default) or "cpu" (lower memory).
 	Renderer string `json:"renderer,omitempty"`
+	// SquareCorners removes the palette's rounded window shape.
+	SquareCorners bool `json:"squareCorners,omitempty"`
 	// PinnedEmoji are the emoji characters shown above the emoji grid.
 	PinnedEmoji []string `json:"pinnedEmoji,omitempty"`
 	// AI settings for the Quick AI view. The key is stored locally with the

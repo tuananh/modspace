@@ -65,6 +65,10 @@ func TestApplyTheme(t *testing.T) {
 func TestViewThemePicker(t *testing.T) {
 	l, _, _ := testLauncher(t)
 	tt := settingsTester(t, l)
+	if err := tt.Click("Appearance"); err != nil {
+		t.Fatal(err)
+	}
+	tt.Frame()
 	if !tt.HasText("modspace Dark") {
 		t.Fatalf("no theme dropdown: %v", tt.Texts())
 	}

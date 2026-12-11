@@ -112,7 +112,8 @@ func (l *launcher) settingsSidebar(m paletteMetrics) {
 			s.FontSize(m.v(9.5)), s.FontWeight(s.Medium), s.TextColor(colors.textTertiary),
 			s.Padding(0, m.v(8), m.v(3), m.v(8)),
 		)
-		l.settingsTabButton(m, "general", "General", glyphSliders)
+		l.settingsTabButton(m, "general", "General", glyphGear)
+		l.settingsTabButton(m, "appearance", "Appearance", glyphSliders)
 		l.settingsTabButton(m, "applications", "Applications", glyphGrid)
 		l.settingsTabButton(m, "ai", "AI", glyphSpark)
 		l.settingsTabButton(m, "data", "Data", glyphInfo)
@@ -152,8 +153,10 @@ func (l *launcher) settingsTabButton(m paletteMetrics, id, label string, icon *u
 }
 
 func (l *launcher) settingsHeader(m paletteMetrics) {
-	title, description := "General", "Shortcut, appearance and startup."
+	title, description := "General", "Shortcut and startup."
 	switch l.settingsTab.Peek() {
+	case "appearance":
+		title, description = "Appearance", "Theme, glass, scale and window shape."
 	case "applications":
 		title, description = "Applications", "Installed applications and rescanning."
 	case "ai":
@@ -177,6 +180,8 @@ func (l *launcher) settingsHeader(m paletteMetrics) {
 func (l *launcher) settingsContent() {
 	m := l.metrics
 	switch l.settingsTab.Peek() {
+	case "appearance":
+		l.settingsAppearance(m)
 	case "applications":
 		l.settingsApplications(m)
 	case "ai":
@@ -245,9 +250,34 @@ func (l *launcher) settingsGeneral(m paletteMetrics) {
 			settingsRow(m, "Open at Login", "Start modspace quietly when you log in.", func() {
 				ui.Switch(login, "").Label("Open at Login")
 			})
+		})
+		ui.Text(func() string { return status.Get() }).Style(
+			s.FontSize(m.v(11.5)), s.TextColor(colors.textTertiary), s.MinHeight(m.v(16)),
+		).Label("Settings status")
+		ui.Text("Shortcuts use Ctrl on Linux. Escape closes Preferences.").
+			Style(s.FontSize(m.v(11)), s.TextColor(colors.textTertiary))
+	})
+}
+
+func (l *launcher) settingsAppearance(m paletteMetrics) {
+	status := ui.NewSignal("")
+	rounded := ui.NewSignal(!l.cfg.SquareCorners)
+	ui.Watch(rounded.Get, func(on, prev bool) {
+		if on == prev {
+			return
+		}
+		l.setSquareCorners(!on)
+	})
+	ui.Column().Style(s.Width(s.Fill), s.Gap(m.v(14))).Children(func() {
+		settingsCard(m, "Window", func() {
 			settingsRow(m, "Interface Scale", "100% by default; set \"scale\" in the config file to enlarge the palette.", func() {
 				ui.Text(fmt.Sprintf("%.0f%%", float64(m.scale)*100)).Style(s.FontSize(m.v(12.5)), s.TextColor(colors.textTertiary))
 			})
+			settingsRow(m, "Rounded Corners", "Use the palette's 12-point rounded window corners on X11.", func() {
+				ui.Switch(rounded, "").Label("Rounded window corners")
+			})
+		})
+		settingsCard(m, "Theme", func() {
 			settingsRow(m, "Theme", "JSON themes; applied instantly.", func() {
 				l.themeSelect(m)
 			})
@@ -260,10 +290,26 @@ func (l *launcher) settingsGeneral(m paletteMetrics) {
 		})
 		ui.Text(func() string { return status.Get() }).Style(
 			s.FontSize(m.v(11.5)), s.TextColor(colors.textTertiary), s.MinHeight(m.v(16)),
-		).Label("Settings status")
-		ui.Text("Shortcuts use Ctrl on Linux. Escape closes Preferences.").
-			Style(s.FontSize(m.v(11)), s.TextColor(colors.textTertiary))
+		).Label("Appearance status")
 	})
+}
+
+func (l *launcher) setSquareCorners(on bool) {
+	if l.cfg.SquareCorners == on {
+		return
+	}
+	l.cfg.SquareCorners = on
+	_ = l.cfg.save()
+	if on {
+		l.metrics.radius = 0
+	} else {
+		l.metrics.radius = l.metrics.v(12)
+	}
+	l.look = newLook(l.metrics)
+	l.themeRev.Update(func(n int) int { return n + 1 })
+	if l.panel != nil {
+		roundWindow(l.panel, l.metrics.radius)
+	}
 }
 
 func (l *launcher) settingsAI(m paletteMetrics) {

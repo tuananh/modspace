@@ -92,7 +92,7 @@ func loadX11Shape() (*x11Shape, error) {
 
 // roundWindow shapes win to a rounded rectangle of radius DIPs.
 func roundWindow(win *mygo.Window, radius float32) {
-	if win == nil || radius <= 0 || os.Getenv("WAYLAND_DISPLAY") != "" {
+	if win == nil || os.Getenv("WAYLAND_DISPLAY") != "" {
 		return
 	}
 	s, err := loadX11Shape()
@@ -130,9 +130,6 @@ func roundWindow(win *mygo.Window, radius float32) {
 	}
 	scale := float64(width) / float64(winW)
 	r := float64(radius) * scale
-	if r <= 0 {
-		return
-	}
 	rects := roundedRects(int(width), int(height), r)
 	if len(rects) == 0 {
 		return

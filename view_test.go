@@ -160,6 +160,13 @@ func TestViewSettingsWindow(t *testing.T) {
 	if !tt.HasText("Show modspace") || !tt.HasText("Open at Login") {
 		t.Fatalf("no General settings: %v", tt.Texts())
 	}
+	if err := tt.Click("Appearance"); err != nil {
+		t.Fatal(err)
+	}
+	tt.Frame()
+	if !tt.HasText("Interface Scale") || !tt.HasText("Rounded Corners") || !tt.HasText("Theme") {
+		t.Fatalf("no Appearance settings: %v", tt.Texts())
+	}
 	if err := tt.Click("Data"); err != nil {
 		t.Fatal(err)
 	}
@@ -404,5 +411,17 @@ func TestBlurAction(t *testing.T) {
 				t.Fatalf("blurActionFor = %v, want %v", got, tc.want)
 			}
 		})
+	}
+}
+
+func TestSquareWindowCorners(t *testing.T) {
+	l, cfg, _ := testLauncher(t)
+	l.setSquareCorners(true)
+	if !cfg.SquareCorners || l.metrics.radius != 0 {
+		t.Fatalf("square: cfg=%v radius=%v", cfg.SquareCorners, l.metrics.radius)
+	}
+	l.setSquareCorners(false)
+	if cfg.SquareCorners || l.metrics.radius <= 0 {
+		t.Fatalf("rounded: cfg=%v radius=%v", cfg.SquareCorners, l.metrics.radius)
 	}
 }

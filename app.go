@@ -183,6 +183,10 @@ type launcher struct {
 }
 
 func newLauncher(cfg *config, m paletteMetrics, lk *look, d mygo.Display) *launcher {
+	if cfg.SquareCorners {
+		m.radius = 0
+		lk = newLook(m)
+	}
 	l := &launcher{
 		cfg:            cfg,
 		metrics:        m,
