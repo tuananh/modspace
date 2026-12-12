@@ -229,7 +229,6 @@ type launcher struct {
 	systemReboot   func() error
 	systemLogout   func() error
 	volumeSet      func(int) error
-	volumeStep     func(int) (int, error)
 	volumeToggle   func() error
 	volumeStatus   func() (int, bool, error)
 	notify         func(title, body string)
@@ -337,7 +336,6 @@ func newLauncher(cfg *config, m paletteMetrics, lk *look, d mygo.Display) *launc
 	l.systemReboot = l.reboot
 	l.systemLogout = l.logOut
 	l.volumeSet = setSystemVolume
-	l.volumeStep = stepSystemVolume
 	l.volumeToggle = toggleSystemMute
 	l.volumeStatus = systemVolumeStatus
 	l.commands = l.commandEntries()
@@ -1280,18 +1278,7 @@ func (l *launcher) applyVolumePrompt() {
 	}
 	l.volumeOpen.Set(false)
 	l.volumeDraft.Set("")
-	l.showToast(fmt.Sprintf("Volume %d%%", percent), toastPlain)
-	l.input.Focus()
-}
-
-// volumeAdjust steps the sink and reports the new level.
-func (l *launcher) volumeAdjust(delta int) error {
-	percent, err := l.volumeStep(delta)
-	if err != nil {
-		return err
-	}
-	l.showToast(fmt.Sprintf("Volume %d%%", percent), toastPlain)
-	return nil
+	l.hide()
 }
 
 // volumePreset sets an exact level.
@@ -1299,7 +1286,8 @@ func (l *launcher) volumePreset(percent int) error {
 	if err := l.volumeSet(percent); err != nil {
 		return err
 	}
-	l.showToast(fmt.Sprintf("Volume %d%%", percent), toastPlain)
+	l.volumeOpen.Set(false)
+	l.hide()
 	return nil
 }
 

@@ -407,6 +407,7 @@ func (l *launcher) settingsAI(m paletteMetrics) {
 				s.FontSize(m.v(11.5)), s.TextColor(colors.textTertiary), s.MinHeight(m.v(16)),
 			).Label("AI model status")
 		})
+		l.settingsAICommands(m)
 		ui.Text("Quick AI sends the conversation text and API key only to this endpoint. Chat history stays on this device.").
 			Style(s.FontSize(m.v(11)), s.TextColor(colors.textTertiary), s.LineHeight(1.4))
 	})

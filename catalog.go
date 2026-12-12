@@ -323,24 +323,6 @@ func (l *launcher) commandEntries() []entry {
 			run:      l.volumeToggleMute,
 		},
 		{
-			id: "cmd:volume-up", kind: kindCommand, name: "Turn Volume Up", subtitle: "Command",
-			glyph: glyphVolumeUp, tint: tintGreen,
-			keywords: []string{"volume", "up", "raise", "increase", "louder", "sound", "audio"},
-			keepOpen: true,
-			run: func() error {
-				return l.volumeAdjust(volumeStepPercent)
-			},
-		},
-		{
-			id: "cmd:volume-down", kind: kindCommand, name: "Turn Volume Down", subtitle: "Command",
-			glyph: glyphVolumeDown, tint: tintOrange,
-			keywords: []string{"volume", "down", "lower", "decrease", "quieter", "sound", "audio"},
-			keepOpen: true,
-			run: func() error {
-				return l.volumeAdjust(-volumeStepPercent)
-			},
-		},
-		{
 			id: "cmd:volume-set", kind: kindCommand, name: "Set Volume…", subtitle: "Command",
 			glyph: glyphVolume, tint: tintSky,
 			keywords: []string{"volume", "set", "level", "percent", "sound", "audio"},
@@ -424,6 +406,27 @@ func (l *launcher) commandEntries() []entry {
 				return nil
 			},
 		},
+	}
+	for _, command := range l.cfg.AICommands {
+		command := command
+		if strings.TrimSpace(command.Name) == "" || strings.TrimSpace(command.Prompt) == "" {
+			continue
+		}
+		keywords := []string{"ai", "command", command.Name, command.Keyword}
+		entries = append(entries, entry{
+			id:       "cmd:ai-command:" + command.ID,
+			kind:     kindCommand,
+			name:     command.Name,
+			subtitle: "AI Command",
+			glyph:    glyphSpark,
+			tint:     tintPurple,
+			keywords: keywords,
+			keepOpen: true,
+			run: func() error {
+				l.runAICommand(command)
+				return nil
+			},
+		})
 	}
 	if l.cfg.ExtensionsEnabled {
 		for _, ext := range l.cfg.Extensions {

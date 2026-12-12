@@ -34,7 +34,6 @@ func testLauncher(t *testing.T) (*launcher, *config, *ui.Tester) {
 	l.systemLogout = func() error { return nil }
 	l.setSystemTheme = func(bool) {}
 	l.volumeSet = func(int) error { return nil }
-	l.volumeStep = func(int) (int, error) { return 50, nil }
 	l.volumeToggle = func() error { return nil }
 	l.volumeStatus = func() (int, bool, error) { return 50, false, nil }
 	loginOn := false
@@ -280,41 +279,6 @@ func TestViewSystemCancel(t *testing.T) {
 	}
 }
 
-func TestVolumeStepCommands(t *testing.T) {
-	for _, tc := range []struct {
-		name  string
-		query string
-		delta int
-		want  int
-		text  string
-	}{
-		{"up", "turn volume up", 5, 55, "Volume 55%"},
-		{"down", "turn volume down", -5, 45, "Volume 45%"},
-	} {
-		t.Run(tc.name, func(t *testing.T) {
-			l, _, tt := testLauncher(t)
-			step := 0
-			l.volumeStep = func(delta int) (int, error) {
-				step = delta
-				return 50 + delta, nil
-			}
-			if err := tt.Focus("Search apps and commands"); err != nil {
-				t.Fatal(err)
-			}
-			tt.Type(tc.query)
-			tt.Frame()
-			tt.Key(0, ui.KeyEnter)
-			tt.Frame()
-			if step != tc.delta {
-				t.Fatalf("step = %d, want %d", step, tc.delta)
-			}
-			if !tt.HasText(tc.text) {
-				t.Fatalf("no %q in %v", tc.text, tt.Texts())
-			}
-		})
-	}
-}
-
 func TestVolumeMuteCommand(t *testing.T) {
 	l, _, tt := testLauncher(t)
 	muted := false
@@ -355,8 +319,8 @@ func TestVolumePresetCommand(t *testing.T) {
 	if set != 25 {
 		t.Fatalf("set = %d, want 25", set)
 	}
-	if !tt.HasText("Volume 25%") {
-		t.Fatalf("no volume toast: %v", tt.Texts())
+	if tt.HasText("Volume 25%") {
+		t.Fatalf("volume preset should dismiss, not toast: %v", tt.Texts())
 	}
 }
 

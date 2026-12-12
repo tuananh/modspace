@@ -22,6 +22,7 @@ system commands, copy what you need, and get back to work.
   search and type filters.
 - **Quick AI** for a question without leaving the palette, with streaming
   Markdown answers and local chat history.
+- **AI Commands**: reusable prompts in root search, managed from Preferences → AI.
 - **Emoji picker** with categories, search, pinned emoji and skin tones.
 - **Themes**: modspace Dark and Light, Catppuccin Mocha and Latte, Monokai,
   and GitHub Light and Dark.

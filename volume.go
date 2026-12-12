@@ -10,8 +10,6 @@ import (
 	"strings"
 )
 
-const volumeStepPercent = 5
-
 // systemVolumeStatus reads the default sink's level and mute state, using
 // the first mixer that answers: PipeWire's wpctl, PulseAudio's pactl,
 // pamixer, or ALSA's amixer.
@@ -74,22 +72,6 @@ func setSystemVolume(percent int) error {
 		commands = append(commands, []string{"amixer", "sset", "Master", fmt.Sprintf("%d%%", percent)})
 	}
 	return runFirstAudio(commands, "set the volume")
-}
-
-// stepSystemVolume moves the sink by delta percent and returns the new level.
-func stepSystemVolume(delta int) (int, error) {
-	current, _, err := systemVolumeStatus()
-	if err != nil {
-		return 0, err
-	}
-	next := clampVolume(current + delta)
-	if next == current {
-		return current, nil
-	}
-	if err := setSystemVolume(next); err != nil {
-		return 0, err
-	}
-	return next, nil
 }
 
 // toggleSystemMute toggles the default sink's mute state.
