@@ -85,11 +85,12 @@ type theme struct {
 
 	// Raycast theme exports use a nested colors object. When present, these
 	// fields take precedence over the flat modspace fields.
-	Author         string        `json:"author"`
-	AuthorUsername string        `json:"authorUsername"`
-	Version        string        `json:"version"`
-	Appearance     string        `json:"appearance"`
-	RaycastColors  raycastColors `json:"colors"`
+	Author         string            `json:"author"`
+	AuthorUsername string            `json:"authorUsername"`
+	Version        string            `json:"version"`
+	Appearance     string            `json:"appearance"`
+	RaycastColors  raycastColors     `json:"colors"`
+	Modspace       map[string]string `json:"modspace,omitempty"`
 
 	colors themeColors
 }
@@ -389,7 +390,40 @@ func (th *theme) applyRaycastColors(fallback themeColors) {
 	apply(rc.Background, &c.onPrimary, 0)
 	apply("#ffffff", &c.white, 0)
 	apply("#000000", &c.black, 0)
+	th.applyModspaceOverrides(&c)
 	th.colors = c
+}
+
+// applyModspaceOverrides restores the roles Raycast themes do not expose.
+// Raycast ignores the unknown "modspace" object; modspace applies it after
+// deriving its defaults.
+func (th *theme) applyModspaceOverrides(c *themeColors) {
+	targets := map[string]*s.Color{
+		"panelTop": &c.panelTop, "panelBottom": &c.panelBottom, "panelBorder": &c.panelBorder,
+		"selection": &c.selection, "rowHover": &c.rowHover, "menuHover": &c.menuHover,
+		"controlFill": &c.controlFill, "controlHover": &c.controlHover,
+		"border": &c.border, "borderSoft": &c.borderSoft,
+		"textPrimary": &c.textPrimary, "textSecondary": &c.textSecondary,
+		"textTertiary": &c.textTertiary, "iconMuted": &c.iconMuted, "loader": &c.loader,
+		"accent": &c.accent, "danger": &c.danger, "dangerHover": &c.dangerHover, "success": &c.success,
+		"overlay": &c.overlay, "scrim": &c.scrim, "card": &c.card, "cardBorder": &c.cardBorder,
+		"menu": &c.menu, "menuBorder": &c.menuBorder, "shadow": &c.shadow,
+		"tileBorder": &c.tileBorder, "glass": &c.glass,
+		"primary": &c.primary, "primaryHover": &c.primaryHover, "onPrimary": &c.onPrimary,
+		"white": &c.white, "black": &c.black,
+	}
+	for key, value := range th.Modspace {
+		target, ok := targets[key]
+		if !ok {
+			continue
+		}
+		parsed, err := s.ParseHex(value)
+		if err != nil {
+			log.Printf("modspace: theme %s: modspace.%s: %v", th.ID, key, err)
+			continue
+		}
+		*target = parsed
+	}
 }
 
 func fallbackTheme() theme {

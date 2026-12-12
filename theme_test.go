@@ -1,6 +1,7 @@
 package main
 
 import (
+	"encoding/json"
 	"strings"
 	"testing"
 
@@ -157,5 +158,75 @@ func TestRaycastThemeFormat(t *testing.T) {
 	}
 	if th.colors.textSecondary == th.colors.loader {
 		t.Error("loader must not be used as body/secondary text")
+	}
+}
+
+func TestEmbeddedThemesUseRaycastFormat(t *testing.T) {
+	entries, err := embeddedThemes.ReadDir("themes")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, entry := range entries {
+		if entry.IsDir() || !strings.HasSuffix(entry.Name(), ".json") {
+			continue
+		}
+		data, err := embeddedThemes.ReadFile("themes/" + entry.Name())
+		if err != nil {
+			t.Fatal(err)
+		}
+		var raw struct {
+			Name       string         `json:"name"`
+			Appearance string         `json:"appearance"`
+			Colors     map[string]any `json:"colors"`
+		}
+		if err := json.Unmarshal(data, &raw); err != nil {
+			t.Fatalf("%s: %v", entry.Name(), err)
+		}
+		if raw.Name == "" || raw.Appearance == "" || len(raw.Colors) == 0 {
+			t.Errorf("%s is not a Raycast theme", entry.Name())
+		}
+	}
+}
+
+func TestRaycastModspaceOverrides(t *testing.T) {
+	th, err := parseTheme([]byte(`{
+		"name": "Override",
+		"appearance": "dark",
+		"colors": {
+			"background": "#101010",
+			"text": "#ffffff",
+			"selection": "#ffffff",
+			"loader": "#888888"
+		},
+		"modspace": {
+			"selection": "#11223344",
+			"panelBorder": "#abcdef80",
+			"textSecondary": "#cccccc"
+		}
+	}`), fallbackColors(), "override")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := th.colors.selection; got.R != 0x11 || got.G != 0x22 || got.B != 0x33 || got.A != 0x44 {
+		t.Errorf("selection override = %+v", got)
+	}
+	if got := th.colors.panelBorder; got.R != 0xab || got.A != 0x80 {
+		t.Errorf("panelBorder override = %+v", got)
+	}
+	if th.colors.textSecondary != fallbackFromHex(t, "#cccccc") {
+		t.Error("textSecondary override was not applied")
+	}
+}
+
+func TestEmbeddedModspaceOverrides(t *testing.T) {
+	th, ok := themeByID("modspace")
+	if !ok {
+		t.Fatal("modspace theme missing")
+	}
+	if th.colors.selection != fallbackFromHex(t, "#ffffff1f") {
+		t.Error("built-in modspace override was not applied")
+	}
+	if th.colors.panelBorder != fallbackFromHex(t, "#ffffff33") {
+		t.Error("built-in border override was not applied")
 	}
 }

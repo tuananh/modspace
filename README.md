@@ -126,8 +126,14 @@ Choose a theme, glass level, interface scale and renderer in
   <img src="docs/settings.jpg" width="72%" alt="modspace Preferences with GitHub Light" />
 </p>
 
-Custom themes are JSON. Both the native modspace theme format and Raycast theme
-exports are supported.
+Built-in themes are written in Raycast’s JSON theme format. Drop a Raycast
+theme export into `~/.config/modspace/themes/`; legacy flat modspace themes
+still load for compatibility.
+
+A Raycast theme may include an optional `modspace` object for roles Raycast
+does not expose, such as exact selection opacity, borders, cards, menus and
+glass. Raycast ignores the extra object; modspace applies it after deriving
+its defaults.
 
 ## Install
 
