@@ -25,9 +25,10 @@ import (
 )
 
 const (
-	appName    = "modspace"
-	appVersion = "0.1.0"
+	appName = "modspace"
 )
+
+var appVersion = "dev"
 
 // menuKind is which of the palette's pop-over menus is open.
 type menuKind int

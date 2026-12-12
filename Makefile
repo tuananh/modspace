@@ -11,6 +11,11 @@ BIN         ?= bin/modspace
 BUILD_DIR   ?= build
 PACKAGE_DIR ?= $(BUILD_DIR)/linux-amd64
 GOFLAGS     ?= -trimpath
+GIT_TAG         := $(shell git describe --tags --exact-match 2>/dev/null)
+VERSION         ?= $(patsubst v%,%,$(GIT_TAG))
+PACKAGE_VERSION ?= $(if $(VERSION),$(VERSION),0.1.0)
+LDFLAGS         ?= $(if $(VERSION),-X main.appVersion=$(VERSION),)
+PACKAGE_LDFLAGS ?= -X main.appVersion=$(PACKAGE_VERSION)
 
 PREFIX      ?= /usr
 BINDIR      ?= $(PREFIX)/bin
@@ -26,11 +31,11 @@ all: build
 ## build: compile the app to bin/modspace
 build:
 	@mkdir -p $(dir $(BIN))
-	$(GO) build $(GOFLAGS) -o $(BIN) .
+	$(GO) build $(GOFLAGS) -ldflags "$(LDFLAGS)" -o $(BIN) .
 
 ## run: run the development app, which opens the palette once
 run:
-	$(GO) run .
+	$(GO) run -ldflags "$(LDFLAGS)" .
 
 ## test: run the test suite
 test:
@@ -50,7 +55,7 @@ check: vet test
 ## package: build the .deb, .rpm, PKGBUILD and archive in build/
 ## (requires a CGO-capable mygo build; currently QuickJS means this target is not used by install)
 package:
-	CGO_ENABLED=1 $(GO) tool mygo build
+	CGO_ENABLED=1 MYGO_LDFLAGS="$(PACKAGE_LDFLAGS)" $(GO) tool mygo build -version "$(PACKAGE_VERSION)"
 
 ## install: build with CGO, then install to /usr/bin (asks for sudo)
 install: build
