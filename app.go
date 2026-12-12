@@ -1064,7 +1064,7 @@ func (l *launcher) toggleActions() {
 	if l.extOpen.Peek() {
 		items := l.extensionActionMenu()
 		if len(items) == 0 {
-			l.showToast("Select a Pokémon first", toastPlain)
+			l.showToast("Select an item first", toastPlain)
 			return
 		}
 		l.menuItems = items

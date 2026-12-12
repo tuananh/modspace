@@ -22,17 +22,11 @@ type Worker struct {
 	once sync.Once
 }
 
-func Start(dir, command string, bundled bool, onReady func(*Extension, Snapshot, error)) *Worker {
+func Start(dir, command string, onReady func(*Extension, Snapshot, error)) *Worker {
 	w := &Worker{jobs: make(chan func(*Extension)), done: make(chan struct{})}
 	go func() {
 		runtime.LockOSThread()
-		var ext *Extension
-		var err error
-		if bundled {
-			ext, err = NewInstalledPokedex(dir)
-		} else {
-			ext, err = NewExtension(dir, command)
-		}
+		ext, err := NewExtension(dir, command)
 		var snap Snapshot
 		if err == nil {
 			snap.Items, err = ext.Items()

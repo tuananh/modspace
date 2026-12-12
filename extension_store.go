@@ -72,7 +72,7 @@ func extensionDirectory(slug string) string {
 func installRaycastExtension(rawURL string) (installedExtension, error) {
 	handle, slug, ok := parseRaycastExtensionURL(rawURL)
 	if !ok {
-		return installedExtension{}, fmt.Errorf("expected a Raycast Store URL like https://www.raycast.com/anhthang/pokedex")
+		return installedExtension{}, fmt.Errorf("expected a Raycast Store URL like https://www.raycast.com/author/extension")
 	}
 	entry, err := lookupStoreExtension(handle, slug)
 	if err != nil {

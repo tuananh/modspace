@@ -19,18 +19,6 @@ import (
 	"modspace/raycastproto"
 )
 
-func (l *launcher) installedPokedex() (installedExtension, bool) {
-	for _, ext := range l.cfg.Extensions {
-		if ext.Slug == "pokedex" {
-			if ext.Dir == "" {
-				ext.Dir = extensionDirectory("pokedex")
-			}
-			return ext, true
-		}
-	}
-	return installedExtension{}, false
-}
-
 func extensionItemKey(mon raycastproto.Mon) string {
 	if mon.Key != "" {
 		return mon.Key
@@ -50,20 +38,7 @@ func (l *launcher) extensionUpdate(fn func()) {
 	}
 }
 
-func (l *launcher) openExtensionPrototype() {
-	installed, ok := l.installedPokedex()
-	if !ok {
-		l.showToast("Install Pokédex in Preferences → Extensions first", toastPlain)
-		return
-	}
-	command := installed.Command
-	if command == "" {
-		command = "pokemon"
-	}
-	l.openExtensionCommand(installed.Dir, command, installed.Name, installed.Name, installed.Slug)
-}
-
-func (l *launcher) openExtensionCommand(dir, command, extensionName, commandTitle, slug string) {
+func (l *launcher) openExtensionCommand(dir, command, extensionName, commandTitle string) {
 	needsLoad := l.extWorker == nil || l.extDir != dir || l.extCommandName != command
 	if needsLoad {
 		if l.extWorker != nil {
@@ -94,8 +69,7 @@ func (l *launcher) openExtensionCommand(dir, command, extensionName, commandTitl
 	l.menu.Set(menuNone)
 	if needsLoad {
 		loadID := l.extLoadID
-		bundled := slug == "pokedex" && command == "pokemon"
-		l.extWorker = raycastproto.Start(dir, command, bundled, func(ext *raycastproto.Extension, snap raycastproto.Snapshot, err error) {
+		l.extWorker = raycastproto.Start(dir, command, func(ext *raycastproto.Extension, snap raycastproto.Snapshot, err error) {
 			apply := func() {
 				if loadID != l.extLoadID || !l.extOpen.Peek() {
 					return
@@ -448,7 +422,7 @@ func (l *launcher) extensionView() {
 						}
 						return "Search…"
 					}()).
-					Label("Search the Pokedex").
+					Label("Search extension items").
 					Style(
 						s.Grow(1), s.Height(m.v(38)), s.BorderWidth(0),
 						s.Background(s.Transparent), s.FontSize(m.v(19)),
@@ -460,9 +434,9 @@ func (l *launcher) extensionView() {
 						s.Align(s.Center), s.Gap(m.v(7)), s.Padding(0, m.v(6)),
 						s.Radius(m.v(8)), s.Cursor(s.CursorPointer),
 						s.Hover(s.Background(colors.controlHover)),
-					).Role(ui.RoleButton).Label("Filter by Pokémon type").OnClick(l.openExtensionFilter)
+					).Role(ui.RoleButton).Label("Filter extension items").OnClick(l.openExtensionFilter)
 					allTypes.Children(func() {
-						extensionPokeball(m.v(17))
+						ui.Icon(glyphList).Style(s.Width(m.v(16)), s.Height(m.v(16)), s.TextColor(colors.textSecondary))
 						ui.Dynamic(func() {
 							l.extDataRev.Get()
 							title := l.extFilterTitle
@@ -544,21 +518,6 @@ func (l *launcher) extensionView() {
 	})
 }
 
-func extensionPokeball(size float32) ui.Element {
-	ball := ui.Box().Style(
-		s.Width(size), s.Height(size), s.Radius(size/2),
-		s.Background(s.Hex("#ef4b57")), s.BorderWidth(1), s.BorderColor(s.Hex("#3a3042")),
-		s.Align(s.Center), s.Justify(s.Center),
-	)
-	ball.Children(func() {
-		ui.Box().Style(
-			s.Width(size*0.42), s.Height(size*0.42), s.Radius(size),
-			s.Background(s.Hex("#ffffff")), s.BorderWidth(1), s.BorderColor(s.Hex("#3a3042")),
-		)
-	})
-	return ball
-}
-
 type cachedProfile struct {
 	Info raycastproto.DetailData `json:"info"`
 }
@@ -568,7 +527,7 @@ func (l *launcher) profileCachePath() string {
 	if err != nil {
 		return ""
 	}
-	return filepath.Join(dir, "modspace", "pokedex-profiles-v4.json")
+	return filepath.Join(dir, "modspace", "extension-profiles-v1.json")
 }
 
 func (l *launcher) loadExtensionProfileCache() {
@@ -887,7 +846,7 @@ func (l *launcher) extensionFooter(m paletteMetrics) {
 		left = l.glassify(left, true)
 		left.Children(func() {
 			ui.Row().Style(l.look.barButton, s.Hover(l.look.barHover)).Children(func() {
-				extensionPokeball(m.v(19))
+				l.iconTile(glyphGlobe, tintPurple, m.v(19))
 				name := l.extExtensionName
 				if name == "" {
 					name = "Extension"
@@ -1108,7 +1067,10 @@ func (l *launcher) extensionMetadata(m paletteMetrics, items []raycastproto.Meta
 func (l *launcher) extensionDetailFooter(m paletteMetrics) {
 	title := l.extDetailInfo.Title
 	if title == "" {
-		title = "Pokédex"
+		title = l.extExtensionName
+		if title == "" {
+			title = "Extension"
+		}
 	}
 	ui.Row().Style(
 		s.Width(s.Fill), s.Height(m.v(64)), s.Padding(0, m.v(18)),
@@ -1118,7 +1080,7 @@ func (l *launcher) extensionDetailFooter(m paletteMetrics) {
 		left = l.glassify(left, true)
 		left.Children(func() {
 			ui.Row().Style(l.look.barButton).Children(func() {
-				extensionPokeball(m.v(19))
+				l.iconTile(glyphGlobe, tintPurple, m.v(19))
 				ui.Text(title).Style(l.look.barText)
 			})
 		})
@@ -1156,7 +1118,7 @@ func (l *launcher) extensionDetail(m paletteMetrics) {
 			s.Width(m.v(28)), s.Height(m.v(28)), s.Radius(m.v(14)),
 			s.Align(s.Center), s.Justify(s.Center), s.Cursor(s.CursorPointer),
 			s.Hover(s.Background(colors.controlHover)),
-		).Role(ui.RoleButton).Label("Back to Pokedex").Focusable().OnClick(func() {
+		).Role(ui.RoleButton).Label("Back to extension").Focusable().OnClick(func() {
 			l.extDetailOpen.Set(false)
 			l.refocusExtensionInput()
 		})

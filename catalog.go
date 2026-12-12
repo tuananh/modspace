@@ -454,7 +454,7 @@ func (l *launcher) commandEntries() []entry {
 					keywords: []string{ext.Name, ext.Slug, command.Name, "extension", "raycast"},
 					keepOpen: true,
 					run: func() error {
-						l.openExtensionCommand(ext.Dir, command.Name, manifest.Title, title, ext.Slug)
+						l.openExtensionCommand(ext.Dir, command.Name, manifest.Title, title)
 						return nil
 					},
 				})

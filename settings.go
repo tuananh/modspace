@@ -672,10 +672,10 @@ func (l *launcher) settingsExtensions(m paletteMetrics) {
 			})
 		})
 		settingsCard(m, "Install from URL", func() {
-			settingsRow(m, "Raycast Store URL", "Example: https://www.raycast.com/anhthang/pokedex", func() {
+			settingsRow(m, "Raycast Store URL", "Example: https://www.raycast.com/author/extension", func() {
 				ui.Row().Style(s.Align(s.Center), s.Gap(m.v(8))).Children(func() {
 					in := ui.TextInput(urlInput).
-						Placeholder("https://www.raycast.com/anhthang/pokedex").
+						Placeholder("https://www.raycast.com/author/extension").
 						Label("Raycast Store URL")
 					in.Style(
 						s.Width(m.v(360)), s.Height(m.v(30)), s.Padding(0, m.v(9)),

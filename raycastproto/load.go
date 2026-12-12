@@ -25,9 +25,6 @@ import (
 //go:embed runtime.js
 var runtimeJS []byte
 
-//go:embed pokedex.js
-var pokedexJS []byte
-
 type Action struct {
 	Title   string
 	Section string
@@ -103,12 +100,6 @@ type Extension struct {
 	cachePath  string
 }
 
-func NewPokedex() (*Extension, error) {
-	return newExtensionWith(pokedexJS, "/tmp/pokedex/src/pokemon.js", "/tmp/pokedex",
-		map[string]any{"language": "9", "duration": "7", "artwork": "official"},
-		"pokedex", "pokemon", "/tmp/pokedex", "/tmp/pokedex-support")
-}
-
 // NewExtension loads an installed Raycast extension command.
 func NewExtension(dir, command string) (*Extension, error) {
 	var manifest struct {
@@ -146,33 +137,6 @@ func NewExtension(dir, command string) (*Extension, error) {
 	}
 	return newExtensionWith(code, filepath.Join(dir, command+".js"), dir,
 		prefs, manifest.Name, command, filepath.Join(dir, "assets"), filepath.Join(dir, "support"))
-}
-
-// NewInstalledPokedex runs the bundled optimized Pokedex command against an
-// installed extension's assets and preferences.
-func NewInstalledPokedex(dir string) (*Extension, error) {
-	var manifest struct {
-		Name        string `json:"name"`
-		Preferences []struct {
-			Name    string `json:"name"`
-			Default any    `json:"default"`
-		} `json:"preferences"`
-	}
-	data, err := os.ReadFile(filepath.Join(dir, "package.json"))
-	if err != nil {
-		return nil, err
-	}
-	if err := json.Unmarshal(data, &manifest); err != nil {
-		return nil, err
-	}
-	prefs := map[string]any{}
-	for _, pref := range manifest.Preferences {
-		if pref.Name != "" && pref.Default != nil {
-			prefs[pref.Name] = pref.Default
-		}
-	}
-	return newExtensionWith(pokedexJS, filepath.Join(dir, "pokemon.js"), dir,
-		prefs, manifest.Name, "pokemon", filepath.Join(dir, "assets"), filepath.Join(dir, "support"))
 }
 
 func newExtensionWith(code []byte, filename, dirname string, preferences map[string]any, extensionName, commandName, assetsPath, supportPath string) (*Extension, error) {
@@ -216,7 +180,7 @@ func newExtensionWith(code []byte, filename, dirname string, preferences map[str
 		argsJSON := args[3].ToString()
 		if api == "cache" {
 			e.cacheCall(method, argsJSON)
-			tiny := c.Globals().Get("__tinycast")
+			tiny := c.Globals().Get("__modspace")
 			if tiny != nil {
 				tiny.Call("settle", c.NewString(callID), c.NewBool(true), c.NewString("null"))
 			}
@@ -252,9 +216,9 @@ func newExtensionWith(code []byte, filename, dirname string, preferences map[str
 		delete(e.timers, args[0].ToString())
 		return c.NewUndefined()
 	}))
-	ctx.Globals().Set("__tinycastHost", host)
+	ctx.Globals().Set("__modspaceHost", host)
 
-	if v := ctx.Eval(`globalThis.__tinycastCompile = function(code, filename) {
+	if v := ctx.Eval(`globalThis.__modspaceCompile = function(code, filename) {
 		return (0, eval)("(function(exports,require,module,__filename,__dirname){\n" + code + "\n})");
 	};`); v.IsException() {
 		return nil, fmt.Errorf("compile shim: %v", ctx.Exception())
@@ -266,7 +230,7 @@ func newExtensionWith(code []byte, filename, dirname string, preferences map[str
 	if os.Getenv("MODSPACE_PROTO_DEBUG") != "" {
 		fmt.Println("runtime eval ms:", time.Since(rtStart).Milliseconds())
 	}
-	e.tiny = ctx.Globals().Get("__tinycast")
+	e.tiny = ctx.Globals().Get("__modspace")
 	if e.tiny == nil {
 		return nil, fmt.Errorf("runtime did not initialize")
 	}
@@ -416,7 +380,7 @@ func (e *Extension) Wait(d time.Duration) {
 			} else {
 				delete(e.timers, id)
 			}
-			if tiny := e.ctx.Globals().Get("__tinycast"); tiny != nil {
+			if tiny := e.ctx.Globals().Get("__modspace"); tiny != nil {
 				tiny.Call("fireTimer", e.ctx.NewString(id))
 			}
 		}
@@ -439,7 +403,7 @@ func (e *Extension) pump(max time.Duration) {
 			} else {
 				delete(e.timers, id)
 			}
-			if tiny := e.ctx.Globals().Get("__tinycast"); tiny != nil {
+			if tiny := e.ctx.Globals().Get("__modspace"); tiny != nil {
 				tiny.Call("fireTimer", e.ctx.NewString(id))
 			}
 		}
@@ -515,7 +479,7 @@ func (e *Extension) invoke(callID, api, method, argsJSON string) {
 		if os.Getenv("MODSPACE_PROTO_DEBUG") != "" {
 			fmt.Println("schedule settle", callID)
 		}
-		tiny := c.Globals().Get("__tinycast")
+		tiny := c.Globals().Get("__modspace")
 		if tiny == nil {
 			return
 		}
