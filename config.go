@@ -36,6 +36,10 @@ type config struct {
 	// SquareCorners removes the palette's rounded window shape. It is the
 	// default; false keeps the 12-point rounded window.
 	SquareCorners bool `json:"squareCorners"`
+	// ClipboardMaxItems and ClipboardMaxKB cap clipboard history. Zero means
+	// the built-in defaults (100 entries, 100 KB of text).
+	ClipboardMaxItems int `json:"clipboardMaxItems,omitempty"`
+	ClipboardMaxKB    int `json:"clipboardMaxKB,omitempty"`
 	// PinnedEmoji are the emoji characters shown above the emoji grid.
 	PinnedEmoji []string `json:"pinnedEmoji,omitempty"`
 	// RecentEmoji are the last emoji copied, newest first.

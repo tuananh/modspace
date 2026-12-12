@@ -36,6 +36,24 @@ const (
 	maxClipImages     = 8
 )
 
+func clipboardMaxItems(cfg *config) int {
+	if cfg != nil && cfg.ClipboardMaxItems > 0 {
+		return min(cfg.ClipboardMaxItems, 1000)
+	}
+	return maxClipItems
+}
+
+func clipboardMaxKB(cfg *config) int {
+	if cfg != nil && cfg.ClipboardMaxKB > 0 {
+		return min(cfg.ClipboardMaxKB, 10240)
+	}
+	return maxClipBytes / 1024
+}
+
+func clipboardMaxBytes(cfg *config) int {
+	return clipboardMaxKB(cfg) * 1024
+}
+
 var colorClip = regexp.MustCompile(`(?i)^#(?:[0-9a-f]{3,4}|[0-9a-f]{6}|[0-9a-f]{8})$`)
 
 type clipItem struct {
@@ -71,6 +89,10 @@ func clipKey(item clipItem) string {
 }
 
 func makeClipItem(text string, files []string, now time.Time) (clipItem, bool) {
+	return makeClipItemLimit(text, files, now, maxClipBytes)
+}
+
+func makeClipItemLimit(text string, files []string, now time.Time, limit int) (clipItem, bool) {
 	if len(files) > 0 {
 		clean := make([]string, 0, len(files))
 		for _, file := range files {
@@ -88,8 +110,11 @@ func makeClipItem(text string, files []string, now time.Time) (clipItem, bool) {
 	if text == "" {
 		return clipItem{}, false
 	}
-	if len(text) > maxClipBytes {
-		text = strings.ToValidUTF8(text[:maxClipBytes], "") + "… (truncated)"
+	if limit < 1 {
+		limit = maxClipBytes
+	}
+	if len(text) > limit {
+		text = strings.ToValidUTF8(text[:limit], "") + "… (truncated)"
 	}
 	kind := clipText
 	if colorClip.MatchString(text) {
@@ -130,6 +155,10 @@ func clipID(item clipItem) string {
 }
 
 func addClip(items []clipItem, item clipItem) []clipItem {
+	return addClipLimit(items, item, maxClipItems)
+}
+
+func addClipLimit(items []clipItem, item clipItem, maxItems int) []clipItem {
 	key := clipKey(item)
 	out := make([]clipItem, 0, len(items)+1)
 	for _, old := range items {
@@ -139,8 +168,11 @@ func addClip(items []clipItem, item clipItem) []clipItem {
 		out = append(out, old)
 	}
 	out = append([]clipItem{item}, out...)
-	if len(out) > maxClipItems {
-		out = out[:maxClipItems]
+	if maxItems < 1 {
+		maxItems = maxClipItems
+	}
+	if len(out) > maxItems {
+		out = out[:maxItems]
 	}
 	// Keep only the newest few image entries.
 	images := 0
@@ -158,6 +190,10 @@ func addClip(items []clipItem, item clipItem) []clipItem {
 }
 
 func loadClipHistory() []clipItem {
+	return loadClipHistoryLimit(maxClipItems)
+}
+
+func loadClipHistoryLimit(maxItems int) []clipItem {
 	path, err := clipboardHistoryPath()
 	if err != nil {
 		return nil
@@ -179,7 +215,7 @@ func loadClipHistory() []clipItem {
 			item.ID = clipID(item)
 		}
 		out = append(out, item)
-		if len(out) == maxClipItems {
+		if maxItems > 0 && len(out) == maxItems {
 			break
 		}
 	}
@@ -443,7 +479,7 @@ func migrateLegacyClipboard() {
 
 func (l *launcher) loadClips() {
 	migrateLegacyClipboard()
-	l.clips = loadClipHistory()
+	l.clips = loadClipHistoryLimit(clipboardMaxItems(l.cfg))
 }
 
 // offersPNG reports whether the clipboard advertises a PNG representation.
@@ -515,7 +551,7 @@ func (l *launcher) captureClipboard() {
 		if len(files) == 0 && strings.TrimSpace(text) == "" {
 			return
 		}
-		item, ok = makeClipItem(text, files, l.now())
+		item, ok = makeClipItemLimit(text, files, l.now(), clipboardMaxBytes(l.cfg))
 	}
 	if !ok {
 		return
@@ -529,7 +565,7 @@ func (l *launcher) captureClipboard() {
 			return
 		}
 	}
-	l.clips = addClip(l.clips, item)
+	l.clips = addClipLimit(l.clips, item, clipboardMaxItems(l.cfg))
 	l.cleanupClipImages()
 	l.clipRev.Update(func(n int) int { return n + 1 })
 	_ = saveClipHistory(l.clips)

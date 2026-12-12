@@ -4,127 +4,7 @@ Planned features, in rough priority order. Each feature is a complete slice:
 data, palette UI, keyboard flow, persistence, tests, documentation and a
 packaged build.
 
-## 1. Clipboard history
-
-**Goal:** make recently copied text searchable from the palette and put it
-back on the clipboard with one selection.
-
-### MVP
-
-- [x] Add a **Clipboard History** command with keywords such as
-      `clipboard`, `paste`, `history` and `recent`.
-- [x] Show clips newest first, with a one-line preview and type.
-- [x] `Enter` on a clip writes it back to the clipboard and hides the
-      palette.
-- [x] Watch the clipboard while modspace runs through MyGo:
-  - [ ] X11: use XFixes selection notifications for `CLIPBOARD`.
-  - [ ] Wayland: use `wl-paste --watch` when `wl-clipboard` is installed.
-  - [ ] If neither is available, keep the command but explain that
-        clipboard history is unavailable in Preferences.
-- [x] Ignore changes modspace makes itself for a moment.
-- [x] Deduplicate identical clips and move them to the top.
-- [x] Keep at most 100 entries.
-- [x] Store history at `~/.local/share/modspace/clipboard.json` with mode `0600`,
-      written atomically.
-- [x] Add **Clear Clipboard History** to the clipboard Actions menu.
-- [ ] Add a pause/resume switch in Preferences.
-- [x] Add tests for truncation, deduplication, the entry cap, file
-      permissions, corrupt-file recovery and the UI.
-
-### Design notes
-
-- Keep clipboard entries separate from application and command entries:
-  add a `kindClipboard` row kind rather than pretending they are commands.
-- A clip is not a "command": selecting it should never call `Shell` or
-  open a URL, and it should not affect application frecency.
-- Store text only in the MVP. Cap a single clip at 100 KB and truncate
-  longer text with a clear marker.
-- Track `createdAt` and `lastUsedAt` so the list can age out old clips and
-  promote frequently reused ones.
-- Do not log clipboard contents, including in error messages.
-- Clearing history must also clear the on-disk file, not just the view.
-- The clipboard writer is shared with the emoji feature.
-
-### Privacy and security
-
-- The history stays on the machine and is readable only by the user.
-- Provide a visible pause control. A password manager cannot always be
-  identified from the clipboard owner, so do not promise automatic
-  exclusion; offer pause and clear instead.
-- Add a config option for maximum entries and maximum clip size.
-- Do not capture selections made in modspace's own text field.
-
-### Later
-
-- [x] Images and copied files, stored as separate blobs with a size cap.
-- [ ] Pin important clips so they survive clearing and trimming.
-- [ ] "Paste" directly into the previously focused application, if the
-      platform and the app support it reliably. Copy-only is the safe
-      default.
-- [ ] Optional encrypted-at-rest history.
-- [ ] Per-application exclusion rules, if the clipboard API can report the
-      owner reliably.
-
-### Done when
-
-- Copying text in another app makes it searchable in modspace within a second.
-- Selecting a clip copies it and hides the palette.
-- Pausing stops new entries; clearing removes them from disk.
-- Tests cover the storage and UI paths; the feature is documented.
-
-## 2. Emoji search
-
-**Goal:** type a name, keyword or shortcode and copy an emoji from modspace.
-
-### MVP
-
-- [x] Add an **Emoji Search** command and a `:` search trigger. A plain
-      query still finds apps first.
-- [x] Embed an emoji data set with the character, name, CLDR keywords,
-      group and subgroup.
-- [x] Search names and keywords, with exact keyword and name-prefix
-      matches ranked first.
-- [x] Render results in a responsive grid that fills the palette width at 100%
-      scale.
-- [x] Show the current emoji's name on selection.
-- [x] `Enter` copies the emoji to the clipboard and hides the palette.
-- [x] Keep the last 12 used emoji in a **Recent** row.
-- [x] Store recents in modspace's existing config or data directory, capped and
-      written atomically.
-- [x] Add a no-results state.
-- [x] Tests for data loading, keyword ranking and pins; recents remain.
-
-### Design notes
-
-- Generate a Go table or embed a JSON file at build time from a
-  Unicode-licensed source. No network access at runtime.
-- Include the data source's license notice in the repository and in the
-  About/credits documentation.
-- Rendering depends on an installed color emoji font (for example Noto
-  Color Emoji). Detect a missing font only if it can be done cheaply;
-  otherwise document the dependency and keep a readable fallback.
-- Do not load thousands of emoji into the view at once. Filter first, then
-  build the visible grid, and page or scroll the results.
-- Reuse the clipboard write path from the clipboard feature.
-
-### Later
-
-- [ ] Skin-tone variants, with the chosen tone remembered per base emoji.
-- [x] Category browsing: smileys, people, nature, food, travel, activities,
-      objects, symbols, flags.
-- [ ] Shortcode aliases such as `:thumbsup:` and `:shipit:`.
-- [ ] Frequently used section in addition to recent.
-- [ ] Optional fuzzy matching for misspelled names.
-
-### Done when
-
-- Searching a name or keyword shows the matching emoji in a responsive
-  grid.
-- `Enter` copies the selected emoji and hides the palette.
-- Recents survive a restart and are capped.
-- The data license is documented and tests pass without network access.
-
-## 3. File Search
+## 1. File Search
 
 **Goal:** find any file under the home folder from the palette in a few
 milliseconds, with no external package, daemon or helper binary. Design:
@@ -192,7 +72,7 @@ milliseconds, with no external package, daemon or helper binary. Design:
 - Tests cover crawl, ignore rules, ranking, invalidation, overflow recovery
   and concurrent queries.
 
-## 4. Linux compatibility hardening
+## 2. Linux compatibility hardening
 
 **Goal:** make the launcher behave predictably across X11, Wayland, major
 desktop environments, GPU vendors and non-systemd distros. Full audit:
@@ -250,7 +130,7 @@ desktop environments, GPU vendors and non-systemd distros. Full audit:
   tested.
 - A GPU failure can recover without editing the config by hand.
 
-## 5. Quicklinks
+## 3. Quicklinks
 
 **Goal:** save a URL, search, file, folder, network location or app deeplink as
 a launcher entry. Placeholders can ask for values when the quicklink opens.
@@ -363,48 +243,23 @@ quicklink and quicklink command, but keeps the saved records.
 
 ## Shared plumbing
 
-- [ ] **Clipboard abstraction:** one pair of functions for reading and
-      writing the clipboard, with X11 and Wayland implementations and a
-      clear `ErrUnsupported` on platforms without one.
 - [ ] **Atomic user data:** a small helper for files under
       `~/.local/share/modspace` that creates parent directories, uses `0600`,
       writes a temporary file and renames it.
-- [ ] **Row kinds:** extend `entry`/`listRow` for clipboard and emoji
-      results without making them look like launchable commands.
 - [ ] **Palette sections:** support a non-list grid section and keep
       keyboard navigation, scroll position and the footer hint consistent.
-- [ ] **Preferences:** a Privacy section for clipboard pause, retention and
-      clear; emoji recents clear.
-- [ ] **Docs:** README feature list, a clipboard privacy note, the optional
-      `wl-clipboard` dependency and screenshots.
-- [ ] **Packaging:** keep the runtime dependency-free on X11; declare
-      `wl-clipboard` as optional on Wayland. Verify `make test`,
-      `make package` and the installed binary.
 
-## Open questions
+- [ ] **Docs:** README feature list and screenshots.
+- [ ] **Packaging:** verify `make test`, `make package` and the installed
+      binary.
 
-- Should clipboard history persist across restarts by default, or only for
-  the session?
-- Is copy-only enough, or is direct paste into the previous app required
-  for the first release?
-- Should images and files be part of the clipboard MVP, or follow text?
-- Which Wayland compositors can use `wl-paste --watch` reliably, and should
-  modspace fall back to the data-control protocol where available?
-- Where should emoji data come from, and how large a binary size increase
-  is acceptable?
-- Which shortcut, if any, should open clipboard history? A command avoids
-  conflicts with terminal paste shortcuts.
 
 ## Suggested order
 
-1. **Clipboard text MVP** — X11 watcher, storage, Clipboard History screen,
-   copy-and-hide, tests.
-2. **Clipboard privacy** — pause, clear, retention settings, docs.
-3. **Emoji data and search** — embedded data, grid, copy, recents, tests.
-4. **File Search** — compact Go index, home scope, instant queries, live
+1. **File Search** — compact Go index, home scope, instant queries, live
    updates, Preferences and benchmarks.
-5. **Quicklinks** — saved destinations, placeholder fields, fallbacks,
+2. **Quicklinks** — saved destinations, placeholder fields, fallbacks,
    import/export and Linux selection support.
-6. **Linux compatibility hardening** — Wayland dismissal, session actions,
+3. **Linux compatibility hardening** — Wayland dismissal, session actions,
    screenshots, shortcut diagnostics and the compatibility matrix.
-7. **Polish** — images/files, pinning, skin tones, categories, direct paste.
+4. **Polish** — images/files, pinning, direct paste.

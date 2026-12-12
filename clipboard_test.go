@@ -245,3 +245,37 @@ func TestClipboardImageCopyBack(t *testing.T) {
 		t.Fatalf("copied %d bytes, want %d", len(wrote), len(data))
 	}
 }
+
+func TestClipboardConfigLimits(t *testing.T) {
+	cfg := &config{ClipboardMaxItems: 2, ClipboardMaxKB: 1}
+	if got := clipboardMaxItems(cfg); got != 2 {
+		t.Fatalf("max items = %d", got)
+	}
+	if got := clipboardMaxBytes(cfg); got != 1024 {
+		t.Fatalf("max bytes = %d", got)
+	}
+	item, ok := makeClipItemLimit("this is more than one kilobyte of text", nil, nowForTest(), 8)
+	if !ok || len(item.Text) > 24 {
+		t.Fatalf("limited item = %+v", item)
+	}
+	var items []clipItem
+	for _, text := range []string{"one", "two", "three"} {
+		it, _ := makeClipItem(text, nil, nowForTest())
+		items = addClipLimit(items, it, 2)
+	}
+	if len(items) != 2 || items[0].Text != "three" {
+		t.Fatalf("limited clips = %+v", items)
+	}
+}
+
+func TestSettingsClipboardTab(t *testing.T) {
+	l, _, _ := testLauncher(t)
+	tt := settingsTester(t, l)
+	if err := tt.Click("Clipboard"); err != nil {
+		t.Fatal(err)
+	}
+	tt.Frame()
+	if !tt.HasText("Maximum entries") || !tt.HasText("Maximum text size") {
+		t.Fatalf("clipboard settings missing: %v", tt.Texts())
+	}
+}

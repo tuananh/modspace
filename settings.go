@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"os"
 	"slices"
+	"strconv"
 	"strings"
 	"time"
 
@@ -121,6 +122,7 @@ func (l *launcher) settingsSidebar(m paletteMetrics) {
 		l.settingsTabButton(m, "general", "General", glyphGear)
 		l.settingsTabButton(m, "appearance", "Appearance", glyphSliders)
 		l.settingsTabButton(m, "applications", "Applications", glyphGrid)
+		l.settingsTabButton(m, "clipboard", "Clipboard", glyphClipboard)
 		l.settingsTabButton(m, "ai", "AI", glyphSpark)
 		l.settingsTabButton(m, "extensions", "Extensions", glyphGlobe)
 		l.settingsTabButton(m, "data", "Data", glyphInfo)
@@ -166,6 +168,8 @@ func (l *launcher) settingsHeader(m paletteMetrics) {
 		title, description = "Appearance", "Theme, glass, scale and window shape."
 	case "applications":
 		title, description = "Applications", "Installed applications and rescanning."
+	case "clipboard":
+		title, description = "Clipboard", "History limits and local storage."
 	case "ai":
 		title, description = "AI", "Connect Quick AI to an OpenAI-compatible endpoint."
 	case "extensions":
@@ -193,6 +197,8 @@ func (l *launcher) settingsContent() {
 		l.settingsAppearance(m)
 	case "applications":
 		l.settingsApplications(m)
+	case "clipboard":
+		l.settingsClipboard(m)
 	case "ai":
 		l.settingsAI(m)
 	case "extensions":
@@ -517,6 +523,81 @@ func (l *launcher) settingsApplications(m paletteMetrics) {
 		ui.Text(func() string { return status.Get() }).Style(
 			s.FontSize(m.v(11.5)), s.TextColor(colors.textTertiary), s.MinHeight(m.v(16)),
 		)
+	})
+}
+
+func (l *launcher) settingsClipboard(m paletteMetrics) {
+	items := ui.NewSignal(strconv.Itoa(clipboardMaxItems(l.cfg)))
+	kilobytes := ui.NewSignal(strconv.Itoa(clipboardMaxKB(l.cfg)))
+	status := ui.NewSignal("")
+
+	apply := func() {
+		n, err := strconv.Atoi(strings.TrimSpace(items.Peek()))
+		if err != nil || n < 1 || n > 1000 {
+			status.Set("Entries must be between 1 and 1000.")
+			return
+		}
+		kb, err := strconv.Atoi(strings.TrimSpace(kilobytes.Peek()))
+		if err != nil || kb < 1 || kb > 10240 {
+			status.Set("Text size must be between 1 and 10240 KB.")
+			return
+		}
+		l.cfg.ClipboardMaxItems = n
+		l.cfg.ClipboardMaxKB = kb
+		if err := l.cfg.save(); err != nil {
+			status.Set(err.Error())
+			return
+		}
+		if len(l.clips) > n {
+			l.clips = l.clips[:n]
+			l.clipChosen.Set("")
+			l.cleanupClipImages()
+			_ = saveClipHistory(l.clips)
+		}
+		l.clipRev.Update(func(v int) int { return v + 1 })
+		status.Set(fmt.Sprintf("Saved: %d entries, %d KB per text clip.", n, kb))
+	}
+
+	ui.Column().Style(s.Width(s.Fill), s.Gap(m.v(14))).Children(func() {
+		settingsCard(m, "History", func() {
+			settingsRow(m, "Maximum entries",
+				"Keep between 1 and 1000 clips. Lowering this trims old entries immediately.",
+				func() {
+					in := ui.TextInput(items).OnSubmit(apply).Label("Maximum clipboard entries")
+					in.Style(
+						s.Width(m.v(110)), s.Height(m.v(30)), s.Padding(0, m.v(9)),
+						s.Radius(m.v(7)), s.Background(colors.controlFill),
+						s.BorderWidth(m.v(1)), s.BorderColor(colors.borderSoft),
+						s.FontSize(m.v(12.5)), s.TextColor(colors.textPrimary),
+					)
+				})
+			settingsRow(m, "Maximum text size",
+				"Larger text is truncated. Between 1 and 10240 KB; images have a separate 8 MB limit.",
+				func() {
+					in := ui.TextInput(kilobytes).OnSubmit(apply).Label("Maximum clipboard text size in kilobytes")
+					in.Style(
+						s.Width(m.v(110)), s.Height(m.v(30)), s.Padding(0, m.v(9)),
+						s.Radius(m.v(7)), s.Background(colors.controlFill),
+						s.BorderWidth(m.v(1)), s.BorderColor(colors.borderSoft),
+						s.FontSize(m.v(12.5)), s.TextColor(colors.textPrimary),
+					)
+				})
+			ui.Row().Style(s.Align(s.Center), s.Gap(m.v(8))).Children(func() {
+				settingsButton(m, "Apply Limits", apply)
+				settingsButton(m, "Clear History", func() {
+					l.clearClips()
+					status.Set("Clipboard history cleared.")
+				})
+			})
+		})
+		ui.Dynamic(func() {
+			l.clipRev.Get()
+			ui.Text(fmt.Sprintf("%d clips currently stored.", len(l.clips))).
+				Style(s.FontSize(m.v(11)), s.TextColor(colors.textTertiary))
+		})
+		ui.Text(func() string { return status.Get() }).Style(
+			s.FontSize(m.v(11.5)), s.TextColor(colors.textTertiary), s.MinHeight(m.v(16)),
+		).Label("Clipboard settings status")
 	})
 }
 
