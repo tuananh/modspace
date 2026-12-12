@@ -44,27 +44,28 @@ dismissing it. It can also keep taking focus back shortly after opening.
 
 This is the clearest Wayland functional bug.
 
-### Screen locking on i3, Sway, and Hyprland
+### Screen locking
 
-Relevant: [app.go](../app.go)
+Relevant: [lock.go](../lock.go)
 
-The current candidate order is:
+The lock path is now desktop-aware:
 
-```text
-loginctl lock-session
-swaylock
-i3lock
-xsecurelock
-xscreensaver-command -lock
-```
+- Full desktops use `loginctl lock-session`, then verify `LockedHint` for up to
+  one second.
+- A detected `xss-lock`, `swayidle` or `hypridle` also uses that verified
+  logind path.
+- A full desktop or a detected handler is not overlaid with a foreign generic
+  locker.
+- Hyprland uses `hyprlock`; Sway uses `swaylock`; other Wayland sessions try
+  `waylock`/`swaylock`.
+- X11 tries `xsecurelock`, `i3lock`, `slock`, and `xscreensaver-command` only
+  when the screensaver daemon is running.
+- Direct lockers are checked to see that they do not exit immediately.
+- `loginctl` is the final fallback and is always verified.
 
-`loginctl lock-session` sends a session lock signal. On i3 and Sway it usually
-returns success even when no lock handler is listening. Because starting the
-command succeeds, the compositor-specific locker is never attempted.
-
-On Hyprland, `hyprlock` is missing entirely.
-
-The action can therefore report success without locking the screen.
+An unconfirmed lock is reported as an error rather than a false success.
+Systems without logind, or full desktops that do not update `LockedHint`, may
+still report uncertainty and should be covered by the compatibility matrix.
 
 ### Global shortcut failures are invisible
 

@@ -1832,30 +1832,6 @@ func (l *launcher) openSystemSettings() error {
 	return l.openPath(dir)
 }
 
-// lockScreen locks the session with whatever the desktop provides.
-func (l *launcher) lockScreen() error {
-	candidates := [][]string{
-		{"loginctl", "lock-session"},
-		{"swaylock"},
-		{"i3lock"},
-		{"xsecurelock"},
-		{"xscreensaver-command", "-lock"},
-	}
-	for _, args := range candidates {
-		path, err := exec.LookPath(args[0])
-		if err != nil {
-			continue
-		}
-		cmd := exec.Command(path, args[1:]...)
-		if err := cmd.Start(); err != nil {
-			continue
-		}
-		_ = cmd.Process.Release()
-		return nil
-	}
-	return errors.New("no screen locker was found")
-}
-
 func (l *launcher) suspend() error {
 	for _, args := range [][]string{{"systemctl", "suspend"}, {"loginctl", "suspend"}} {
 		path, err := exec.LookPath(args[0])
