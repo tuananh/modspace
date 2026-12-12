@@ -50,7 +50,7 @@ check: vet test
 ## package: build the .deb, .rpm, PKGBUILD and archive in build/
 ## (requires a CGO-capable mygo build; currently QuickJS means this target is not used by install)
 package:
-	$(GO) tool mygo build
+	CGO_ENABLED=1 $(GO) tool mygo build
 
 ## install: build with CGO, then install to /usr/bin (asks for sudo)
 install: build
