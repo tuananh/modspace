@@ -104,6 +104,7 @@ type launcher struct {
 	emojiChosen         *ui.Signal[string]
 	emojiHover          *ui.Signal[string]
 	emojiPinsRev        *ui.Signal[int]
+	emojiRecentsRev     *ui.Signal[int]
 	emojiMemo           *ui.Memo[emojiResults]
 	clipOpen            *ui.Signal[bool]
 	clipFilter          *ui.Signal[string]
@@ -270,6 +271,7 @@ func newLauncher(cfg *config, m paletteMetrics, lk *look, d mygo.Display) *launc
 		emojiChosen:       ui.NewSignal(""),
 		emojiHover:        ui.NewSignal(""),
 		emojiPinsRev:      ui.NewSignal(0),
+		emojiRecentsRev:   ui.NewSignal(0),
 		emojiEls:          map[string]ui.Element{},
 		clipOpen:          ui.NewSignal(false),
 		clipFilter:        ui.NewSignal(""),
@@ -358,7 +360,8 @@ func (l *launcher) view() {
 	l.rows = ui.NewMemoFunc(func() []listRow { return buildRows(l.sections.Get()) }, rowsEqual)
 	l.emojiMemo = ui.NewMemoFunc(func() emojiResults {
 		l.emojiPinsRev.Get()
-		return searchEmoji(l.query.Get(), l.emojiCategory.Get(), l.cfg.PinnedEmoji)
+		l.emojiRecentsRev.Get()
+		return searchEmojiRecents(l.query.Get(), l.emojiCategory.Get(), l.cfg.PinnedEmoji, l.cfg.RecentEmoji)
 	}, emojiResultsEqual)
 	l.scroll = ui.NewScrollState()
 	l.aiScroll = ui.NewScrollState()

@@ -43,14 +43,15 @@ func (l *launcher) closeEmoji() {
 
 func (l *launcher) emojiResults() emojiResults {
 	if l.emojiMemo == nil {
-		return searchEmoji(l.query.Peek(), l.emojiCategory.Peek(), l.cfg.PinnedEmoji)
+		return searchEmojiRecents(l.query.Peek(), l.emojiCategory.Peek(), l.cfg.PinnedEmoji, l.cfg.RecentEmoji)
 	}
 	return l.emojiMemo.Get()
 }
 
 func (l *launcher) emojiFlat() []emojiItem {
 	res := l.emojiResults()
-	out := make([]emojiItem, 0, len(res.pinned)+len(res.rest))
+	out := make([]emojiItem, 0, len(res.recent)+len(res.pinned)+len(res.rest))
+	out = append(out, res.recent...)
 	out = append(out, res.pinned...)
 	out = append(out, res.rest...)
 	return out
@@ -109,40 +110,43 @@ func (l *launcher) moveEmoji(dx, dy int) {
 		}
 	}
 	if dx != 0 {
-		idx += dx
+		idx = max(0, min(idx+dx, len(flat)-1))
 	} else {
 		cols, _ := l.emojiGrid()
 		res := l.emojiResults()
-		pinned := len(res.pinned)
-		if idx < pinned {
-			// Pinned is its own grid section. Down from its last row
-			// moves to the start of the next section, not a full row
-			// into the middle of the rest grid.
-			if dy > 0 {
-				if idx+dy*cols < pinned {
-					idx += dy * cols
-				} else if len(res.rest) > 0 {
-					idx = pinned + min(idx%cols, len(res.rest)-1)
-				} else {
-					idx = min(idx+dy*cols, pinned-1)
+		sections := [][]emojiItem{res.recent, res.pinned, res.rest}
+		section, local := 0, 0
+		offset := 0
+		for i, items := range sections {
+			if idx < offset+len(items) {
+				section, local = i, idx-offset
+				break
+			}
+			offset += len(items)
+		}
+		target := local + dy*cols
+		if target >= 0 && target < len(sections[section]) {
+			idx = offset + target
+		} else if dy > 0 {
+			idx = len(flat) - 1
+			next := offset + len(sections[section])
+			for i := section + 1; i < len(sections); i++ {
+				if len(sections[i]) > 0 {
+					idx = next + min(local%cols, len(sections[i])-1)
+					break
 				}
-			} else {
-				idx = max(0, idx+dy*cols)
+				next += len(sections[i])
 			}
 		} else {
-			restIdx := idx - pinned
-			target := restIdx + dy*cols
-			switch {
-			case target >= 0 && target < len(res.rest):
-				idx = pinned + target
-			case target < 0 && pinned > 0:
-				// Up from the first rest row enters the last pinned row.
-				lastStart := ((pinned - 1) / cols) * cols
-				idx = lastStart + min(restIdx%cols, pinned-1-lastStart)
-			case target < 0:
-				idx = 0
-			default:
-				idx = len(flat) - 1
+			idx = 0
+			prev := offset
+			for i := section - 1; i >= 0; i-- {
+				prev -= len(sections[i])
+				if len(sections[i]) > 0 {
+					lastStart := ((len(sections[i]) - 1) / cols) * cols
+					idx = prev + lastStart + min(local%cols, len(sections[i])-1-lastStart)
+					break
+				}
 			}
 		}
 	}
@@ -160,6 +164,7 @@ func (l *launcher) copyChosenEmoji() {
 		return
 	}
 	mygo.Clipboard.WriteText(item.display(l.emojiTone.Peek()))
+	l.recordEmojiUse(item.Char)
 	l.hide()
 }
 
@@ -169,6 +174,12 @@ func (l *launcher) emojiPinnedSet() map[string]bool {
 		out[char] = true
 	}
 	return out
+}
+
+func (l *launcher) recordEmojiUse(char string) {
+	l.cfg.RecentEmoji = addRecentEmoji(l.cfg.RecentEmoji, char)
+	_ = l.cfg.save()
+	l.emojiRecentsRev.Update(func(n int) int { return n + 1 })
 }
 
 func (l *launcher) toggleEmojiPin() {
@@ -360,6 +371,10 @@ func (l *launcher) emojiContent() {
 				}
 			}
 
+			if len(res.recent) > 0 {
+				ui.Text("Recent").Style(l.look.section)
+				grid(res.recent)
+			}
 			if len(res.pinned) > 0 {
 				ui.Text("Pinned").Style(l.look.section)
 				grid(res.pinned)

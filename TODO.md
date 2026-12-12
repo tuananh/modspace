@@ -88,8 +88,8 @@ back on the clipboard with one selection.
       scale.
 - [x] Show the current emoji's name on selection.
 - [x] `Enter` copies the emoji to the clipboard and hides the palette.
-- [ ] Keep the last 24 used emoji in a **Recent** row.
-- [ ] Store recents in modspace's existing config or data directory, capped and
+- [x] Keep the last 12 used emoji in a **Recent** row.
+- [x] Store recents in modspace's existing config or data directory, capped and
       written atomically.
 - [x] Add a no-results state.
 - [x] Tests for data loading, keyword ranking and pins; recents remain.

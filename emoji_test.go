@@ -177,3 +177,35 @@ func TestEmojiPinnedNavigation(t *testing.T) {
 		t.Fatalf("Up from first rest selected %q, want pinned 😀", got)
 	}
 }
+
+func TestRecentEmoji(t *testing.T) {
+	got := []string{}
+	for i := 0; i < 30; i++ {
+		char := string(rune(0x1F600 + i))
+		got = addRecentEmoji(got, char)
+	}
+	if len(got) != 12 {
+		t.Fatalf("recent len = %d, want 12", len(got))
+	}
+	again := addRecentEmoji(got, got[10])
+	if again[0] != got[10] || len(again) != 12 {
+		t.Fatalf("dedupe/move = %v", again)
+	}
+}
+
+func TestRecentEmojiSection(t *testing.T) {
+	items := loadEmoji()
+	if len(items) < 2 {
+		t.Fatal("emoji data missing")
+	}
+	a, b := items[0].Char, items[1].Char
+	res := searchEmojiRecents("", "all", nil, []string{a, b})
+	if len(res.recent) != 2 || res.recent[0].Char != a {
+		t.Fatalf("recent = %v", res.recent)
+	}
+	for _, item := range res.rest {
+		if item.Char == a || item.Char == b {
+			t.Fatalf("recent %q leaked into rest", item.Char)
+		}
+	}
+}

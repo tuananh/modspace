@@ -114,6 +114,7 @@ const (
 	emojiColumns     = 12
 	emojiRenderLimit = 240
 	emojiQueryLimit  = 80
+	emojiRecentLimit = 12
 )
 
 var (
@@ -169,6 +170,7 @@ func normalizeEmojiCategory(id string) string {
 // emojiResults are the visible emoji for one query and category. Pinned
 // matches stay first; the rest are ranked by the same matcher as apps.
 type emojiResults struct {
+	recent    []emojiItem
 	pinned    []emojiItem
 	rest      []emojiItem
 	total     int
@@ -176,12 +178,32 @@ type emojiResults struct {
 }
 
 func searchEmoji(query, category string, pins []string) emojiResults {
+	return searchEmojiRecents(query, category, pins, nil)
+}
+
+func searchEmojiRecents(query, category string, pins, recents []string) emojiResults {
 	category = normalizeEmojiCategory(category)
 	items := loadEmoji()
 	q := fold(query)
 	pinnedSet := make(map[string]bool, len(pins))
 	for _, pin := range pins {
 		pinnedSet[pin] = true
+	}
+
+	var recent []emojiItem
+	recentSet := map[string]bool{}
+	if q == "" && category == "all" {
+		for _, char := range recents {
+			if len(recent) >= emojiRecentLimit {
+				break
+			}
+			item, ok := emojiByKey[char]
+			if !ok || recentSet[char] {
+				continue
+			}
+			recentSet[char] = true
+			recent = append(recent, item)
+		}
 	}
 
 	inCategory := func(item emojiItem) bool {
@@ -199,7 +221,7 @@ func searchEmoji(query, category string, pins []string) emojiResults {
 	seenPinned := map[string]bool{}
 	for _, pin := range pins {
 		item, ok := emojiByKey[pin]
-		if !ok || !inCategory(item) || seenPinned[pin] {
+		if !ok || !inCategory(item) || seenPinned[pin] || recentSet[pin] {
 			continue
 		}
 		if _, ok := matchEmoji(item, q); !ok {
@@ -216,7 +238,7 @@ func searchEmoji(query, category string, pins []string) emojiResults {
 	}
 	var matches []scored
 	for i, item := range items {
-		if !inCategory(item) || seenPinned[item.Char] {
+		if !inCategory(item) || seenPinned[item.Char] || recentSet[item.Char] {
 			continue
 		}
 		score, ok := matchEmoji(item, q)
@@ -247,7 +269,7 @@ func searchEmoji(query, category string, pins []string) emojiResults {
 	for i := range matches {
 		rest[i] = matches[i].item
 	}
-	return emojiResults{pinned: pinned, rest: rest, total: total, truncated: truncated}
+	return emojiResults{recent: recent, pinned: pinned, rest: rest, total: total, truncated: truncated}
 }
 
 func matchEmoji(item emojiItem, q string) (int, bool) {
@@ -266,9 +288,34 @@ func emojiFor(char string) (emojiItem, bool) {
 	return item, ok
 }
 
+// addRecentEmoji moves char to the front and keeps the newest 12.
+func addRecentEmoji(recents []string, char string) []string {
+	if char == "" {
+		return recents
+	}
+	out := make([]string, 0, min(len(recents)+1, emojiRecentLimit))
+	out = append(out, char)
+	for _, existing := range recents {
+		if existing == char {
+			continue
+		}
+		out = append(out, existing)
+		if len(out) == emojiRecentLimit {
+			break
+		}
+	}
+	return out
+}
+
 func emojiResultsEqual(a, b emojiResults) bool {
-	if a.total != b.total || a.truncated != b.truncated || len(a.pinned) != len(b.pinned) || len(a.rest) != len(b.rest) {
+	if a.total != b.total || a.truncated != b.truncated ||
+		len(a.recent) != len(b.recent) || len(a.pinned) != len(b.pinned) || len(a.rest) != len(b.rest) {
 		return false
+	}
+	for i := range a.recent {
+		if a.recent[i].Char != b.recent[i].Char {
+			return false
+		}
 	}
 	for i := range a.pinned {
 		if a.pinned[i].Char != b.pinned[i].Char {

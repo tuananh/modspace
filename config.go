@@ -38,6 +38,8 @@ type config struct {
 	SquareCorners bool `json:"squareCorners"`
 	// PinnedEmoji are the emoji characters shown above the emoji grid.
 	PinnedEmoji []string `json:"pinnedEmoji,omitempty"`
+	// RecentEmoji are the last emoji copied, newest first.
+	RecentEmoji []string `json:"recentEmoji,omitempty"`
 	// AI settings for the Quick AI view. The key is stored locally with the
 	// rest of the config, which is written mode 0600.
 	AIKey       string      `json:"aiKey,omitempty"`
