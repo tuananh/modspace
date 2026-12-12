@@ -67,24 +67,40 @@ An unconfirmed lock is reported as an error rather than a false success.
 Systems without logind, or full desktops that do not update `LockedHint`, may
 still report uncertainty and should be covered by the compatibility matrix.
 
-### Global shortcut failures are invisible
+### Global shortcuts
 
-Relevant: [app.go](../app.go)
+Relevant: [app.go](../app.go), [settings.go](../settings.go), [main.go](../main.go)
 
-The shortcut candidates are registered through MyGo, which uses X11 grabs or
-the XDG portal. Bare Sway/Hyprland, desktops without a GlobalShortcuts portal,
-or a conflicting X11 grab can make every candidate fail.
+Shortcut registration failures are no longer silent:
 
-The only result is a log line:
+- The failure reason is stored and shown in **Preferences → General**.
+- Preferences offers **Copy Command** and **Try Again**.
+- The row explains how to bind `modspace --toggle` in the desktop.
+- The tray menu marks the shortcut as unavailable where a tray exists.
+- A one-time palette notice points to Preferences on first open after failure.
+- Wayland portal registration is attempted once per launch, not once per
+  fallback candidate, so users do not receive a stack of permission dialogs.
+- `modspace --toggle` lets compositors handle the shortcut themselves.
 
-```text
-no global shortcut could be registered
+Compositor examples:
+
+```i3
+bindsym $mod+space exec --no-startup-id modspace --toggle
 ```
 
-There is no visible Preferences warning, tray state, or guidance to bind the
-compositor shortcut manually. A user can reasonably conclude that modspace is
-broken.
+```sway
+bindsym $mod+space exec modspace --toggle
+```
 
+```hypr
+bind = SUPER, Space, exec, modspace --toggle
+```
+
+GNOME and KDE users can create a custom keyboard shortcut that runs
+`modspace --toggle`.
+
+Some desktops still do not provide the GlobalShortcuts portal. That is a
+desktop limitation, not a registration bug, and the fallback is explicit.
 ### Power actions assume systemd/logind
 
 Relevant: [app.go](../app.go), [app.go](../app.go)

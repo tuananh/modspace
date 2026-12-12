@@ -60,3 +60,15 @@ func (l *launcher) showView(name string) {
 		}
 	}
 }
+
+// parseLaunchToggle reports whether the process should toggle the running
+// palette. Compositor shortcuts use "modspace --toggle" as the fallback when
+// no global shortcut can be registered.
+func parseLaunchToggle(args []string) bool {
+	for _, arg := range args {
+		if arg == "--toggle" || arg == "-t" {
+			return true
+		}
+	}
+	return false
+}

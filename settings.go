@@ -247,7 +247,7 @@ func (l *launcher) settingsGeneral(m paletteMetrics) {
 							return
 						}
 						if err := l.setShortcut(accel); err != nil {
-							status.Set("That shortcut is already taken — try another.")
+							status.Set("Could not register that shortcut: " + err.Error())
 							shortcut.Set(parseShortcut(oldShortcut))
 							_ = mygo.GlobalShortcut.Register(oldShortcut, l.toggle)
 							l.shortcut = oldShortcut
@@ -258,6 +258,7 @@ func (l *launcher) settingsGeneral(m paletteMetrics) {
 					Label("Show modspace").
 					Style(s.Width(m.v(196)))
 			})
+			l.settingsShortcutWarning(m, status)
 			settingsRow(m, "Open at Login", "Start modspace quietly when you log in.", func() {
 				ui.Switch(login, "").Label("Open at Login")
 			})
@@ -267,6 +268,54 @@ func (l *launcher) settingsGeneral(m paletteMetrics) {
 		).Label("Settings status")
 		ui.Text("Shortcuts use Ctrl on Linux. Escape closes Preferences.").
 			Style(s.FontSize(m.v(11)), s.TextColor(colors.textTertiary))
+	})
+}
+
+// settingsShortcutWarning explains why no global shortcut is available and
+// gives users the compositor-binding fallback. It is reactive so Try Again
+// updates the card without reopening Preferences.
+func (l *launcher) settingsShortcutWarning(m paletteMetrics, status *ui.Signal[string]) {
+	ui.Dynamic(func() {
+		l.shortcutRev.Get()
+		if l.shortcut != "" {
+			return
+		}
+		if l.shortcutErr == "" {
+			return
+		}
+		ui.Column().Style(
+			s.Width(s.Fill), s.Padding(m.v(9), m.v(10)), s.Gap(m.v(5)),
+			s.Radius(m.v(8)), s.Background(s.Hex("#f5a6231a")),
+			s.BorderWidth(m.v(1)), s.BorderColor(s.Hex("#f5a62340")),
+		).Children(func() {
+			ui.Row().Style(s.Align(s.Center), s.Gap(m.v(6))).Children(func() {
+				ui.Icon(glyphInfo).Style(s.Width(m.v(14)), s.Height(m.v(14)), s.TextColor(s.Hex("#f5a623")))
+				ui.Text("No global shortcut was registered.").Style(
+					s.FontSize(m.v(11.5)), s.FontWeight(s.Medium), s.TextColor(s.Hex("#f5a623")),
+				)
+			})
+			ui.Text(l.shortcutErr).Style(s.FontSize(m.v(10.5)), s.TextColor(colors.textTertiary), s.LineHeight(1.3))
+			ui.Text("Bind this command in your desktop’s keyboard settings:").
+				Style(s.FontSize(m.v(10.5)), s.TextColor(colors.textSecondary))
+			ui.Text("modspace --toggle").Style(
+				s.Font("monospace"), s.FontSize(m.v(11)), s.TextColor(colors.textPrimary),
+				s.Padding(m.v(3), m.v(7)), s.Radius(m.v(4)), s.Background(colors.controlFill),
+			)
+			ui.Row().Style(s.Gap(m.v(7)), s.AlignSelf(s.Start)).Children(func() {
+				settingsButton(m, "Copy Command", func() {
+					mygo.Clipboard.WriteText("modspace --toggle")
+					status.Set("Command copied.")
+				})
+				settingsButton(m, "Try Again", func() {
+					l.registerShortcut()
+					if l.shortcut != "" {
+						status.Set("Shortcut registered: " + l.shortcut)
+					} else if l.shortcutErr != "" {
+						status.Set("Still unavailable: " + l.shortcutErr)
+					}
+				})
+			})
+		})
 	})
 }
 

@@ -201,15 +201,18 @@ type launcher struct {
 	viewReady        bool
 	initialView      string
 
-	displayScale float64
-	rowEls       map[string]ui.Element
-	iconCache    map[string]*ui.Bitmap
-	iconTheme    string
-	commands     []entry
-	menuItems    []menuItem
-	shortcut     string
-	settings     *mygo.Window
-	winW, winH   float32
+	displayScale   float64
+	rowEls         map[string]ui.Element
+	iconCache      map[string]*ui.Bitmap
+	iconTheme      string
+	commands       []entry
+	menuItems      []menuItem
+	shortcut       string
+	shortcutErr    string
+	shortcutNotice bool
+	shortcutRev    *ui.Signal[int]
+	settings       *mygo.Window
+	winW, winH     float32
 
 	loadedAt         time.Time
 	loadingNow       bool
@@ -312,6 +315,7 @@ func newLauncher(cfg *config, m paletteMetrics, lk *look, d mygo.Display) *launc
 		clipWriteFiles:    mygo.Clipboard.WriteFiles,
 		clipWriteImage:    mygo.Clipboard.WriteImage,
 		themeRev:          ui.NewSignal(0),
+		shortcutRev:       ui.NewSignal(0),
 		toastMsg:          ui.NewSignal[*toast](nil),
 		rowEls:            map[string]ui.Element{},
 		iconCache:         map[string]*ui.Bitmap{},
@@ -1541,6 +1545,10 @@ func (l *launcher) show() {
 	})
 	l.panel.Focus()
 	l.input.Focus()
+	if l.shortcutNotice {
+		l.shortcutNotice = false
+		l.showToast("No global shortcut. Set one in Preferences → General.", toastPlain)
+	}
 }
 
 // hide puts the palette away without destroying it, so it opens again as
@@ -1648,31 +1656,56 @@ func (l *launcher) reloadApps(announce bool) {
 	}()
 }
 
-// registerShortcut claims the first free global shortcut: the user's saved
-// one, or a sensible default that other launchers leave alone.
+// registerShortcut claims a global shortcut. X11 can cheaply test several
+// candidates; a Wayland portal must only be asked once per launch so the user
+// does not receive a stack of permission dialogs.
 func (l *launcher) registerShortcut() {
-	var candidates []string
-	if l.cfg.Shortcut != "" {
-		candidates = append(candidates, l.cfg.Shortcut)
-	}
-	for _, c := range []string{"Super+Space", "Ctrl+Space", "Alt+Shift+Space", "Ctrl+Alt+Space"} {
-		if c != l.cfg.Shortcut {
-			candidates = append(candidates, c)
-		}
-	}
+	candidates := shortcutCandidates(l.cfg)
+	var lastErr error
 	for _, c := range candidates {
 		if err := mygo.GlobalShortcut.Register(c, l.toggle); err == nil {
 			l.shortcut = c
+			l.shortcutErr = ""
+			l.shortcutNotice = false
 			if l.cfg.Shortcut == "" {
 				l.cfg.Shortcut = c
 				_ = l.cfg.save()
 			}
+			l.shortcutRev.Update(func(n int) int { return n + 1 })
 			return
 		} else {
+			lastErr = err
 			logf("shortcut %s: %v", c, err)
 		}
 	}
+	l.shortcut = ""
+	if lastErr != nil {
+		l.shortcutErr = lastErr.Error()
+	} else {
+		l.shortcutErr = "the desktop did not provide a global shortcut"
+	}
+	l.shortcutNotice = true
+	l.shortcutRev.Update(func(n int) int { return n + 1 })
 	logf("no global shortcut could be registered")
+}
+
+func shortcutCandidates(cfg *config) []string {
+	if waylandSession() {
+		if cfg.Shortcut != "" {
+			return []string{cfg.Shortcut}
+		}
+		return []string{"Super+Space"}
+	}
+	var candidates []string
+	if cfg.Shortcut != "" {
+		candidates = append(candidates, cfg.Shortcut)
+	}
+	for _, c := range []string{"Super+Space", "Ctrl+Space", "Alt+Shift+Space", "Ctrl+Alt+Space"} {
+		if c != cfg.Shortcut {
+			candidates = append(candidates, c)
+		}
+	}
+	return candidates
 }
 
 // setShortcut re-registers the hotkey after the user records a new one.
@@ -1688,11 +1721,16 @@ func (l *launcher) setShortcut(accel string) error {
 		if old != "" {
 			_ = mygo.GlobalShortcut.Register(old, l.toggle)
 		}
+		l.shortcutErr = err.Error()
+		l.shortcutRev.Update(func(n int) int { return n + 1 })
 		return err
 	}
 	l.shortcut = accel
+	l.shortcutErr = ""
+	l.shortcutNotice = false
 	l.cfg.Shortcut = accel
 	_ = l.cfg.save()
+	l.shortcutRev.Update(func(n int) int { return n + 1 })
 	return nil
 }
 
@@ -1710,9 +1748,14 @@ func (l *launcher) setUpTray() {
 		return
 	}
 	l.tray = tray
+	showLabel := "Show modspace"
+	if l.shortcut == "" {
+		showLabel = "Show modspace (shortcut unavailable)"
+	}
 	menu := mygo.NewMenu([]*mygo.MenuItem{
-		{Label: "Show modspace", Accelerator: l.shortcut, Click: func(*mygo.MenuItem, *mygo.Window) { l.show() }},
+		{Label: showLabel, Accelerator: l.shortcut, Click: func(*mygo.MenuItem, *mygo.Window) { l.show() }},
 		{Label: "Preferences…", Click: func(*mygo.MenuItem, *mygo.Window) { l.openSettings() }},
+		{Label: "Set Shortcut…", Click: func(*mygo.MenuItem, *mygo.Window) { l.openSettingsTab("general") }},
 		{Label: "Reload Applications", Click: func(*mygo.MenuItem, *mygo.Window) { l.reloadApps(true) }},
 		mygo.Separator(),
 		{Label: "Open at Login", Type: mygo.MenuItemCheckbox, Checked: l.openAtLogin(), Click: func(it *mygo.MenuItem, _ *mygo.Window) {

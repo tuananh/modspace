@@ -65,10 +65,12 @@ modspace --view ai
 modspace --view emoji
 modspace --view clipboard
 modspace --view settings
+modspace --toggle
 ```
 
-`--view` is the only launch syntax; bare positional words are reserved for
-future CLI commands.
+`--toggle` shows or hides the running palette. It is the fallback for desktop
+keyboard shortcuts when the compositor does not provide the GlobalShortcuts
+portal. Bare positional words are reserved for future CLI commands.
 
 For example, bind emoji search in i3:
 

@@ -36,6 +36,10 @@ func main() {
 	var l *launcher
 	mygo.App.OnSecondInstance(func(args []string, _ string) {
 		if l != nil {
+			if parseLaunchToggle(args) {
+				l.toggle()
+				return
+			}
 			l.showView(parseLaunchView(args))
 		}
 	})

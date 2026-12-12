@@ -204,7 +204,7 @@ desktop environments, GPU vendors and non-systemd distros. Full audit:
       makes the blur handler keep the palette open.
 - [x] Try compositor-specific lockers before `loginctl`; add `hyprlock` and
       verify i3, Sway and Hyprland actually lock.
-- [ ] Surface global-shortcut failure in Preferences and document binding the
+- [x] Surface global-shortcut failure in Preferences and document binding the
       shortcut in the compositor when no portal is available.
 - [ ] Add non-systemd power/suspend paths or clear, actionable errors.
 - [ ] Use `xdg-user-dir PICTURES` for screenshots and add Spectacle,

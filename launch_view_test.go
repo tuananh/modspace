@@ -27,3 +27,20 @@ func TestBarePositionalsAreNotViews(t *testing.T) {
 		}
 	}
 }
+
+func TestParseLaunchToggle(t *testing.T) {
+	for _, tc := range []struct {
+		args []string
+		want bool
+	}{
+		{[]string{"--toggle"}, true},
+		{[]string{"-t"}, true},
+		{[]string{"--view", "emoji", "--toggle"}, true},
+		{[]string{"--view", "emoji"}, false},
+		{nil, false},
+	} {
+		if got := parseLaunchToggle(tc.args); got != tc.want {
+			t.Errorf("parseLaunchToggle(%v) = %v, want %v", tc.args, got, tc.want)
+		}
+	}
+}
