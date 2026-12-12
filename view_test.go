@@ -297,8 +297,8 @@ func TestVolumeMuteCommand(t *testing.T) {
 	if !muted {
 		t.Fatal("mute was not toggled")
 	}
-	if !tt.HasText("Muted") {
-		t.Fatalf("no mute toast: %v", tt.Texts())
+	if tt.HasText("Muted") {
+		t.Fatalf("mute should dismiss, not toast: %v", tt.Texts())
 	}
 }
 

@@ -1291,21 +1291,13 @@ func (l *launcher) volumePreset(percent int) error {
 	return nil
 }
 
-// volumeToggleMute toggles mute and reports the result.
+// volumeToggleMute toggles mute and dismisses the palette.
 func (l *launcher) volumeToggleMute() error {
 	if err := l.volumeToggle(); err != nil {
 		return err
 	}
-	_, muted, err := l.volumeStatus()
-	if err != nil {
-		l.showToast("Mute toggled", toastPlain)
-		return nil
-	}
-	if muted {
-		l.showToast("Muted", toastPlain)
-	} else {
-		l.showToast("Unmuted", toastPlain)
-	}
+	l.volumeOpen.Set(false)
+	l.hide()
 	return nil
 }
 
