@@ -1,41 +1,133 @@
 <h1 align="center">modspace</h1>
 
 <p align="center">
-  A dead simple app launcher for Linux.
+  One quiet palette for your Linux desktop.
 </p>
 
 <p align="center">
-  <img src="docs/hero.jpg" width="80%" alt="modspace command palette" />
+  <img src="docs/hero.jpg" width="85%" alt="modspace over a very nostalgic desktop" />
 </p>
 
-modspace opens one quiet palette from anywhere. Search your applications and
-system commands, copy what you need, and get back to work.
+modspace is a keyboard-first launcher for Linux. Open it from anywhere, find
+what you need, and get back to work. No dock, no clutter, no browser tab.
 
-## Features
+Screenshots use the included **GitHub Light** theme, over a completely serious
+and professional desktop background.
 
-- **Application search** with icons, fuzzy matching and a little frecency:
-  frequently opened apps rise to the top.
-- **Favorites and suggestions** for the things you use most.
-- **System commands**: terminal, files, settings, lock, logout, reboot,
-  shutdown, suspend, screenshots and volume controls.
-- **Clipboard history** for text, links, colors, files and images, with
-  search and type filters.
-- **Quick AI** for a question without leaving the palette, with streaming
-  Markdown answers and local chat history.
-- **AI Commands**: reusable prompts in root search, managed from Preferences → AI.
-- **Emoji picker** with categories, search, pinned emoji and skin tones.
-- **Themes**: modspace Dark and Light, Catppuccin Mocha and Latte, Monokai,
-  and GitHub Light and Dark.
-- **Keyboard first**: open, search, move, launch and copy without leaving the
-  keyboard.
-- **Remembers where you put it** across restarts.
+## Everything in one place
+
+- **Search applications and commands** with icons, fuzzy matching and learned
+  frecency.
+- **Favorites and suggestions** that put the things you use most first.
+- **System actions**: terminal, files, settings, lock, logout, restart,
+  shutdown, suspend, screenshots and volume.
+- **Clipboard history** for text, links, colors, files and images.
+- **Emoji search** with categories, pins and skin tones.
+- **Quick AI** with streaming Markdown answers and local chat history.
+- **AI Commands** — save a prompt once, run it from root search forever.
+- **Weather** without opening another app.
+- **Themes** including modspace Light/Dark, Catppuccin, Monokai, and GitHub
+  Light/Dark.
+- **Keyboard-first** from search to launch, copy and dismiss.
+
+## Search and launch
+
+Start typing. modspace mixes applications, system commands, AI commands and
+built-in actions in one ranked list.
+
+<p align="center">
+  <img src="docs/search.jpg" width="72%" alt="Searching applications and commands" />
+</p>
+
+Frequently used items rise to the top. Pin favorites with
+`Ctrl+Shift+F`, or use the Actions menu for file-manager and copy shortcuts.
+
+<p align="center">
+  <img src="docs/actions.jpg" width="72%" alt="Application actions menu" />
+</p>
+
+## Clipboard history
+
+Copy anything while modspace is running, then search **Clipboard History**.
+Filter by text, links, colors, files or images, preview an entry, and press
+`Enter` to put it back on the clipboard.
+
+History is stored privately on your machine.
+
+<p align="center">
+  <img src="docs/clipboard.jpg" width="72%" alt="Clipboard history with search and type filters" />
+</p>
+
+## Emoji
+
+Type `:` or run **Emoji Search**. Browse categories, search by name, pick a
+skin tone, pin the emoji you use most, and press `Enter` to copy.
+
+<p align="center">
+  <img src="docs/emoji.jpg" width="72%" alt="Emoji picker with categories and skins" />
+</p>
+
+## Quick AI and AI Commands
+
+Ask a question without leaving the palette. Quick AI streams Markdown answers
+and keeps your chat history locally.
+
+**AI Commands** turn the prompts you repeat into launcher entries. Add a name,
+prompt and optional keyword in **Preferences → AI**, then run the command from
+root search. Use `{clipboard}` or `{selection}` to bring in copied text, and
+`{date}` or `{time}` for the current date and time.
+
+<p align="center">
+  <img src="docs/ai.jpg" width="72%" alt="Running a reusable AI command" />
+</p>
+
+<p align="center">
+  <img src="docs/ai-commands.jpg" width="72%" alt="Managing AI Commands in Preferences" />
+</p>
+
+Quick AI speaks the OpenAI-compatible chat-completions protocol. Add an endpoint
+and API key in **Preferences → AI**.
+
+## Weather
+
+Type **Weather** and get the current conditions, a seven-day forecast, hourly
+temperature chart, wind, humidity, pressure and UV. Search a city and set it as
+the default location from the top-right control. Switch between
+**°C · km/h** and **°F · mph** in one click.
+
+Weather data comes from [Open-Meteo](https://open-meteo.com/).
+
+<p align="center">
+  <img src="docs/weather.jpg" width="72%" alt="Weather forecast in modspace" />
+</p>
+
+## System actions
+
+Lock, suspend, log out, restart or shut down from the same palette. Destructive
+actions ask first.
+
+<p align="center">
+  <img src="docs/confirm.jpg" width="72%" alt="Confirming a system action" />
+</p>
+
+Take screenshots into your Pictures folder, set the volume to an exact level,
+or toggle mute. Volume changes dismiss the palette immediately.
+
+## Make it yours
+
+Choose a theme, glass level, interface scale and renderer in
+**Preferences → Appearance**.
+
+<p align="center">
+  <img src="docs/settings.jpg" width="72%" alt="modspace Preferences with GitHub Light" />
+</p>
+
+Custom themes are JSON. Both the native modspace theme format and Raycast theme
+exports are supported.
 
 ## Install
 
 Requirements: Linux, GTK 4.14 or newer.
-
-Desktop compatibility notes and known assumptions are documented in
-[docs/linux-compatibility.md](docs/linux-compatibility.md).
 
 ```sh
 git clone https://github.com/tuananh/modspace.git modspace
@@ -43,22 +135,22 @@ cd modspace
 make install
 ```
 
-`make install` puts the app at `/usr/bin/modspace` and adds its desktop
-entry and icons. For a local build without installing:
+`make install` puts the app at `/usr/bin/modspace`, installs its desktop entry
+and icons, and asks for `sudo` as needed.
+
+For a local build:
 
 ```sh
 go build -o modspace .
 ./modspace
 ```
 
+Desktop compatibility notes and known assumptions are documented in
+[docs/linux-compatibility.md](docs/linux-compatibility.md).
+
 ## Use
 
 Open modspace with **Super+Space**. Press `Esc` to hide it.
-
-Keep modspace running for the shortcut to stay available. Enable
-**Open at Login** in Preferences to start it quietly with your session.
-
-Launch directly into a view:
 
 ```sh
 modspace --view ai
@@ -70,16 +162,23 @@ modspace --toggle
 
 `--toggle` shows or hides the running palette. It is the fallback for desktop
 keyboard shortcuts when the compositor does not provide the GlobalShortcuts
-portal. Bare positional words are reserved for future CLI commands.
+portal.
 
-For example, bind emoji search in i3:
+For example:
 
 ```i3
-bindsym $mod+period exec --no-startup-id modspace --view emoji
+bindsym $mod+space exec --no-startup-id modspace --toggle
 ```
 
-The same command also works while modspace is already running: the second
-process hands the view to the running palette.
+```sway
+bindsym $mod+space exec modspace --toggle
+```
+
+```hypr
+bind = SUPER, Space, exec, modspace --toggle
+```
+
+### Keyboard
 
 | Key | Action |
 | --- | --- |
@@ -94,62 +193,11 @@ process hands the view to the running palette.
 
 Change the shortcut in **Preferences → Show modspace**.
 
-## Quick AI
+## Privacy
 
-Type a question and choose **Quick AI**, or launch it directly with
-`modspace --view ai`.
-
-Configure an API key and endpoint in **Preferences → AI**. Quick AI speaks the
-OpenAI-compatible chat-completions protocol. **Load Models** fetches the
-endpoint's model list and saves it locally, so the model picker stays populated
-between launches. If Quick AI is opened before it is configured, it offers to
-open the AI settings.
-
-<p align="center">
-  <img src="docs/ai.png" width="60%" alt="Quick AI" />
-</p>
-
-Actions:
-
-- **New Chat**
-- **Copy Last Response**
-- **Chat History**
-
-Answers stream in as they arrive; **Stop** cancels the request. Chat history is
-stored locally under `~/.local/share/modspace/` with mode `0600`.
-
-## Clipboard history
-
-Copy anything while modspace is running, then run **Clipboard History** or
-search for `clipboard`.
-
-- Filter by text, links, colors, files or images
-- Preview the selected entry
-- `Enter` copies it back to the clipboard
-
-The history is stored privately under `~/.local/share/modspace/` with mode
-`0600`. **Actions → Clear Clipboard History** removes it.
-
-<p align="center">
-  <img src="docs/clipboard.png" width="60%" alt="Clipboard history" />
-</p>
-
-## Emoji
-
-Type `:` or run **Emoji Search**. Search by name, filter by category, choose
-a skin tone, and pin the emoji you use most. `Enter` copies the selected
-emoji.
-
-<p align="center">
-  <img src="docs/emoji.png" width="60%" alt="Emoji picker" />
-</p>
-
-## Themes
-
-Built-in themes are selected in **Preferences → Theme**. Custom JSON themes
-go in `~/.config/modspace/themes/`.
-
-Settings live in `~/.config/modspace/config.json`.
+modspace keeps its data local. Clipboard history and chat history live under
+`~/.local/share/modspace/`, with private permissions. Weather and AI requests go
+only to the endpoints you configure.
 
 ## License
 
