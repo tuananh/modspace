@@ -515,15 +515,11 @@ func (l *launcher) panelBody() {
 		ui.Show(func() bool { return l.volumeOpen.Get() }, l.volumeOverlay)
 		ui.Show(func() bool { return l.pending.Get() != nil }, l.confirmOverlay)
 		ui.Show(func() bool { return l.toastMsg.Get() != nil }, l.toastOverlay)
-		// Keep the 1px stroke inside the window: the X11 shape mask is
-		// one-bit, so a stroke on the mask edge loses its antialiasing.
-		innerRadius := m.radius - m.v(1)
-		if innerRadius < 0 {
-			innerRadius = 0
-		}
+		// Keep the stroke flush with the window edge; insetting it leaves a
+		// visible 1px surface seam between the outer window and inner border.
 		ui.Box().Style(
-			s.Position(s.Absolute), s.Top(m.v(1)), s.Left(m.v(1)), s.Right(m.v(1)), s.Bottom(m.v(1)),
-			s.Radius(innerRadius),
+			s.Position(s.Absolute), s.Top(0), s.Left(0), s.Right(0), s.Bottom(0),
+			s.Radius(m.radius),
 			s.BorderWidth(m.v(1)), s.BorderColor(colors.panelBorder),
 		).IgnoreInput(true)
 	})
