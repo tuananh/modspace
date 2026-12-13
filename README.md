@@ -27,6 +27,7 @@ and professional desktop background.
   shutdown, suspend, screenshots and volume.
 - **Clipboard history** for text, links, colors, files and images.
 - **Emoji search** with categories, pins and skin tones.
+- **Calculator** for natural-language math, units, dates and quick conversions.
 - **Quick AI** with streaming Markdown answers and local chat history.
 - **AI Commands** — save a prompt once, run it from root search forever.
 - **Weather** without opening another app.
@@ -69,6 +70,23 @@ skin tone, pin the emoji you use most, and press `Enter` to copy.
 
 <p align="center">
   <img src="docs/emoji.jpg" width="72%" alt="Emoji picker with categories and skins" />
+</p>
+
+## Calculator
+
+Type an expression in modspace and the Calculator result appears above the
+search results. It handles arithmetic, percentages, unit conversions, dates
+and compact durations. Press `Enter` to copy the answer.
+
+```text
+20% of 150              → 30
+10 km in miles          → 6.214 miles
+2h30m in minutes        → 150 minutes
+today + 3 weeks         → date
+```
+
+<p align="center">
+  <img src="docs/calculator.jpg" width="72%" alt="Calculator with a live result" />
 </p>
 
 ## Quick AI and AI Commands
@@ -206,8 +224,10 @@ Change the shortcut in **Preferences → Show modspace**.
 ## Privacy
 
 modspace keeps its data local. Clipboard history and chat history live under
-`~/.local/share/modspace/`, with private permissions. Weather and AI requests go
-only to the endpoints you configure.
+`~/.local/share/modspace/`, with private permissions. Weather requests go to
+Open-Meteo, currency rates to `open.er-api.com`, and AI requests only to the
+endpoint you configure. Currency rates are cached under
+`~/.cache/modspace/currency-rates.json`.
 
 ## License
 

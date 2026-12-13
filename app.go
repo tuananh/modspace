@@ -21,6 +21,7 @@ import (
 	"github.com/egoist/mygo/ui"
 	"github.com/egoist/mygo/ui/markdown"
 
+	"modspace/internal/calculator"
 	"modspace/raycastproto"
 )
 
@@ -109,6 +110,10 @@ type launcher struct {
 	emojiMemo           *ui.Memo[emojiResults]
 	clipOpen            *ui.Signal[bool]
 	clipFilter          *ui.Signal[string]
+	calcInline          *ui.Signal[calcResult]
+	calcInlineEngine    *calculator.Engine
+	calcRatesAt         time.Time
+	calcRatesRev        *ui.Signal[int]
 	clipChosen          *ui.Signal[string]
 	clipRev             *ui.Signal[int]
 	aiOpen              *ui.Signal[bool]
@@ -277,6 +282,9 @@ func newLauncher(cfg *config, m paletteMetrics, lk *look, d mygo.Display) *launc
 		emojiEls:          map[string]ui.Element{},
 		clipOpen:          ui.NewSignal(false),
 		clipFilter:        ui.NewSignal(""),
+		calcInline:        ui.NewSignal(calcResult{}),
+		calcInlineEngine:  calculator.NewEngine(),
+		calcRatesRev:      ui.NewSignal(0),
 		clipChosen:        ui.NewSignal(""),
 		clipRev:           ui.NewSignal(0),
 		aiOpen:            ui.NewSignal(false),
@@ -407,6 +415,7 @@ func (l *launcher) view() {
 			l.openEmojiQuery(strings.TrimPrefix(strings.TrimSpace(q), ":"))
 			return
 		}
+		l.evalInlineCalc(q)
 		l.land()
 	}, func(a, b string) bool { return a == b })
 
@@ -580,6 +589,23 @@ func (l *launcher) listScroll() {
 		Children(func() {
 			ui.Column().Style(s.Width(s.Fill)).Children(func() {
 				ui.Spacer().Style(s.Height(m.headerTop + m.headerHeight - m.v(18)))
+				ui.Dynamic(func() {
+					l.calcRatesRev.Get()
+					state := l.calcInline.Get()
+					if strings.TrimSpace(state.Result) == "" {
+						return
+					}
+					l.inlineCalcCard(m, state)
+					ui.Spacer().Style(s.Height(m.v(10)))
+				})
+				ui.Dynamic(func() {
+					if strings.TrimSpace(l.calcInline.Get().Result) == "" {
+						return
+					}
+					ui.Text(fmt.Sprintf("Use %q with…", l.calcInline.Get().Expression)).Style(
+						s.FontSize(m.v(10.5)), s.TextColor(colors.textTertiary), s.Padding(0, m.v(8)),
+					)
+				})
 				ui.Show(func() bool {
 					secs := l.sections.Get()
 					return len(secs) > 0 && secs[0].title == ""
@@ -595,7 +621,9 @@ func (l *launcher) listScroll() {
 					}
 					l.row(r.entry)
 				})
-				ui.Show(func() bool { return len(l.rows.Get()) == 0 }, l.emptyState)
+				ui.Show(func() bool {
+					return len(l.rows.Get()) == 0 && strings.TrimSpace(l.calcInline.Get().Result) == ""
+				}, l.emptyState)
 				ui.Spacer().Style(s.Height(m.footerHeight + m.footerInset + m.v(30)))
 			})
 		})
@@ -640,29 +668,35 @@ func (l *launcher) headerBar() {
 			Search().
 			Label("Search apps and commands").
 			Style(l.look.input)
-		ui.Show(func() bool { return !l.emojiOpen.Get() && !l.clipOpen.Get() && strings.TrimSpace(l.query.Get()) != "" }, func() {
-			quick := ui.Row().Style(
-				s.Height(l.metrics.v(26)), s.Padding(0, l.metrics.v(10)), s.Radius(l.metrics.v(13)),
-				s.Direction(s.Horizontal), s.Align(s.Center), s.Gap(l.metrics.v(6)),
-				s.Background(colors.controlFill),
-				s.Hover(s.Background(colors.controlHover)),
-				s.Cursor(s.CursorPointer), s.NoShrink(true),
-			)
-			quick = l.glassify(quick, true)
-			quick.OnClick(func() {
-				q := strings.TrimSpace(l.query.Peek())
-				if q == "" {
-					return
-				}
-				l.hide()
-				if err := l.openExternal(webSearchURL(q)); err != nil {
-					l.report("Could not open the browser", err)
-				}
-			}).Children(func() {
-				ui.Text("Quick Web").Style(s.FontSize(l.metrics.v(12.5)), s.FontWeight(s.Medium), s.TextColor(colors.textSecondary))
-				ui.Icon(glyphArrowRight).Style(s.Width(l.metrics.v(14)), s.Height(l.metrics.v(14)), s.TextColor(colors.textTertiary))
+		ui.Dynamic(func() {
+			l.calcInline.Get()
+			ui.Show(func() bool {
+				return !l.emojiOpen.Get() && !l.clipOpen.Get() &&
+					!l.inlineCalcVisible() && strings.TrimSpace(l.query.Get()) != ""
+			}, func() {
+				quick := ui.Row().Style(
+					s.Height(l.metrics.v(26)), s.Padding(0, l.metrics.v(10)), s.Radius(l.metrics.v(13)),
+					s.Direction(s.Horizontal), s.Align(s.Center), s.Gap(l.metrics.v(6)),
+					s.Background(colors.controlFill),
+					s.Hover(s.Background(colors.controlHover)),
+					s.Cursor(s.CursorPointer), s.NoShrink(true),
+				)
+				quick = l.glassify(quick, true)
+				quick.OnClick(func() {
+					q := strings.TrimSpace(l.query.Peek())
+					if q == "" {
+						return
+					}
+					l.hide()
+					if err := l.openExternal(webSearchURL(q)); err != nil {
+						l.report("Could not open the browser", err)
+					}
+				}).Children(func() {
+					ui.Text("Quick Web").Style(s.FontSize(l.metrics.v(12.5)), s.FontWeight(s.Medium), s.TextColor(colors.textSecondary))
+					ui.Icon(glyphArrowRight).Style(s.Width(l.metrics.v(14)), s.Height(l.metrics.v(14)), s.TextColor(colors.textTertiary))
+				})
+				l.keyCap("esc")
 			})
-			l.keyCap("esc")
 		})
 		ui.Show(func() bool { return l.emojiOpen.Get() }, func() {
 			l.emojiToneSelect()
@@ -732,6 +766,9 @@ func (l *launcher) primaryLabel() string {
 	}
 	if l.clipOpen.Get() {
 		return "Copy to Clipboard"
+	}
+	if l.inlineCalcVisible() {
+		return "Copy Answer"
 	}
 	e, ok := l.chosenEntry()
 	if !ok {
@@ -883,6 +920,10 @@ func (l *launcher) enter() {
 	}
 	if l.aiOpen.Peek() {
 		l.submitAI()
+		return
+	}
+	if l.inlineCalcAvailable() {
+		l.copyInlineCalc()
 		return
 	}
 	if l.emojiOpen.Peek() {
@@ -1092,6 +1133,15 @@ func (l *launcher) toggleActions() {
 		l.menu.Set(menuActions)
 		return
 	}
+	if l.inlineCalcAvailable() {
+		l.menuItems = []menuItem{
+			{label: "Copy Answer", shortcut: "↵", glyph: glyphCopy, run: l.copyInlineCalc},
+			{label: "Copy Expression", glyph: glyphCalculator, run: func() { l.clipWriteText(l.calcInline.Peek().Expression) }},
+		}
+		l.menuIndex.Set(0)
+		l.menu.Set(menuActions)
+		return
+	}
 	if _, ok := l.chosenEntry(); !ok {
 		return
 	}
@@ -1210,6 +1260,10 @@ func (l *launcher) revealChosen() {
 
 func (l *launcher) copyChosen() {
 	if l.settingsOpen.Peek() || l.about.Peek() || l.pending.Peek() != nil || l.volumeOpen.Peek() {
+		return
+	}
+	if l.inlineCalcAvailable() {
+		l.copyInlineCalc()
 		return
 	}
 	if l.emojiOpen.Peek() {
@@ -1530,6 +1584,7 @@ func (l *launcher) show() {
 	l.emojiHover.Set("")
 	l.emojiCategory.Set("all")
 	l.clipOpen.Set(false)
+	l.calcInline.Set(calcResult{})
 	l.closeAIState()
 	l.extOpen.Set(false)
 	l.query.Set("")
@@ -1570,6 +1625,7 @@ func (l *launcher) hide() {
 	l.emojiOpen.Set(false)
 	l.emojiHover.Set("")
 	l.clipOpen.Set(false)
+	l.calcInline.Set(calcResult{})
 	l.closeAIState()
 	l.extOpen.Set(false)
 	l.saveWindowPosition()
@@ -1835,6 +1891,7 @@ func (l *launcher) ready() {
 	if !primed || !cacheFresh || missingIcons {
 		l.reloadApps(false)
 	}
+	go l.refreshCalcRates()
 }
 
 // openTerminal starts the user's terminal emulator.
