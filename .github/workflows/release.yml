@@ -66,10 +66,15 @@ jobs:
 
       - name: Publish GitHub Release
         run: |
+          prerelease=""
+          case "$GITHUB_REF_NAME" in
+            *-*) prerelease="--prerelease" ;;
+          esac
           if gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
             gh release upload "$GITHUB_REF_NAME" build/linux-amd64/* --clobber
+            gh release edit "$GITHUB_REF_NAME" $prerelease
           else
             gh release create "$GITHUB_REF_NAME" build/linux-amd64/* \
               --title "$GITHUB_REF_NAME" \
-              --generate-notes
+              --generate-notes $prerelease
           fi
