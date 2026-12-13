@@ -21,8 +21,11 @@ func main() {
 	// GTK themes round a window's corners. On X11 without a compositor
 	// that clip is the window's own surface: the rounded-away pixels go
 	// black. The palette rounds and clips itself instead (roundWindow),
-	// so keep the GTK window square whatever the theme says.
-	_ = mygo.Theme.SetGTKCSS("window.mygo-transparent { border-radius: 0; }")
+	// so keep the GTK windows square whatever the theme says.
+	_ = mygo.Theme.SetGTKCSS(`
+window.mygo-transparent, window.mygo-transparent > contents { background: none; box-shadow: none; }
+window { border-radius: 0; }
+`)
 	if !mygo.App.RequestSingleInstanceLock() {
 		return
 	}
