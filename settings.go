@@ -504,6 +504,11 @@ func (l *launcher) loadAIModels(status *ui.Signal[string], model *ui.Signal[stri
 
 func (l *launcher) settingsApplications(m paletteMetrics) {
 	status := ui.NewSignal("")
+	ui.Watch(l.loading.Get, func(loading, _ bool) {
+		if !loading && strings.HasPrefix(status.Peek(), "Rescanning") {
+			status.Set("")
+		}
+	})
 	ui.Column().Style(s.Width(s.Fill), s.Gap(m.v(14))).Children(func() {
 		settingsCard(m, "Applications", func() {
 			ui.Row().Style(s.Align(s.Center), s.Gap(m.v(12))).Children(func() {
