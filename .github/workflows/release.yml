@@ -14,7 +14,7 @@ concurrency:
 
 jobs:
   package:
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     env:
       CGO_ENABLED: "1"
       GH_TOKEN: ${{ github.token }}
