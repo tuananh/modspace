@@ -98,8 +98,10 @@ type launcher struct {
 	settingsOpen        *ui.Signal[bool]
 	settingsTab         *ui.Signal[string]
 	pending             *ui.Signal[*confirmRequest]
+	confirmChoice       *ui.Signal[int]
 	volumeOpen          *ui.Signal[bool]
 	volumeDraft         *ui.Signal[string]
+	volumeChoice        *ui.Signal[int]
 	emojiOpen           *ui.Signal[bool]
 	emojiCategory       *ui.Signal[string]
 	emojiTone           *ui.Signal[string]
@@ -270,8 +272,10 @@ func newLauncher(cfg *config, m paletteMetrics, lk *look, d mygo.Display) *launc
 		settingsOpen:      ui.NewSignal(false),
 		settingsTab:       ui.NewSignal("general"),
 		pending:           ui.NewSignal[*confirmRequest](nil),
+		confirmChoice:     ui.NewSignal(0),
 		volumeOpen:        ui.NewSignal(false),
 		volumeDraft:       ui.NewSignal(""),
+		volumeChoice:      ui.NewSignal(1),
 		emojiOpen:         ui.NewSignal(false),
 		emojiCategory:     ui.NewSignal("all"),
 		emojiTone:         ui.NewSignal(normalizeEmojiTone(cfg.EmojiTone)),
@@ -470,6 +474,11 @@ func (l *launcher) view() {
 		}
 	}, sectionsEqual)
 
+	ui.Watch(l.pending.Get, func(req, prev *confirmRequest) {
+		if req != nil && req != prev {
+			l.confirmChoice.Set(0)
+		}
+	})
 	ui.Shortcut(0, ui.KeyEscape, l.escape)
 	ui.Shortcut(0, ui.KeyDown, func() { l.move(1) })
 	ui.Shortcut(0, ui.KeyUp, func() { l.move(-1) })
@@ -660,7 +669,7 @@ func (l *launcher) headerBar() {
 				return "Search for apps and commands…"
 			}).
 			OnSubmit(l.enter).
-			OnTextKey(l.emojiTextKey).
+			OnTextKey(l.textKey).
 			Search().
 			Label("Search apps and commands").
 			Style(l.look.input)
@@ -751,6 +760,18 @@ func (l *launcher) keyCap(text string) {
 }
 
 func (l *launcher) primaryLabel() string {
+	if l.volumeOpen.Get() {
+		if l.volumeChoice.Get() == 0 {
+			return "Cancel"
+		}
+		return "Set"
+	}
+	if req := l.pending.Get(); req != nil {
+		if l.confirmChoice.Get() == 0 {
+			return "Cancel"
+		}
+		return req.action
+	}
 	if l.aiOpen.Get() {
 		if l.aiBusy.Get() {
 			return "Stop"
@@ -888,11 +909,11 @@ func (l *launcher) escape() {
 // enter runs the highlighted menu row, or opens the chosen entry.
 func (l *launcher) enter() {
 	if l.volumeOpen.Peek() {
-		l.applyVolumePrompt()
+		l.volumeSelected()
 		return
 	}
 	if l.pending.Peek() != nil {
-		l.confirmPending()
+		l.confirmSelected()
 		return
 	}
 	if l.settingsOpen.Peek() {
@@ -1299,6 +1320,7 @@ func (l *launcher) openVolumePrompt() {
 		return
 	}
 	l.volumeDraft.Set("")
+	l.volumeChoice.Set(1)
 	l.menu.Set(menuNone)
 	l.about.Set(false)
 	l.volumeOpen.Set(true)
@@ -1312,6 +1334,26 @@ func (l *launcher) openVolumePrompt() {
 			}
 		})
 	})
+}
+
+// volumeSelected runs the focused volume button.
+func (l *launcher) volumeSelected() {
+	if l.volumeChoice.Peek() == 0 {
+		l.closeVolumePrompt()
+		return
+	}
+	l.applyVolumePrompt()
+}
+
+func (l *launcher) volumeTextKey(k ui.TextKey) bool {
+	if !l.volumeOpen.Peek() || k.Mods != 0 {
+		return false
+	}
+	if k.Key == ui.KeyTab {
+		l.volumeChoice.Set(1 - l.volumeChoice.Peek())
+		return true
+	}
+	return false
 }
 
 // closeVolumePrompt dismisses the percentage prompt.
@@ -1363,6 +1405,47 @@ func (l *launcher) volumeToggleMute() error {
 // cancelPending dismisses a confirmation without running it.
 func (l *launcher) cancelPending() {
 	l.pending.Set(nil)
+}
+
+// confirmSelected runs the focused confirmation button. Cancel is the safe
+// default for destructive actions.
+func (l *launcher) confirmSelected() {
+	if l.confirmChoice.Peek() == 0 {
+		l.cancelPending()
+		return
+	}
+	l.confirmPending()
+}
+
+func (l *launcher) confirmMove(by int) {
+	if l.pending.Peek() == nil {
+		return
+	}
+	next := l.confirmChoice.Peek() + by
+	if next < 0 {
+		next = 0
+	}
+	if next > 1 {
+		next = 1
+	}
+	l.confirmChoice.Set(next)
+}
+
+func (l *launcher) textKey(k ui.TextKey) bool {
+	if l.pending.Peek() != nil && k.Mods == 0 {
+		switch k.Key {
+		case ui.KeyLeft, ui.KeyUp:
+			l.confirmMove(-1)
+			return true
+		case ui.KeyRight, ui.KeyDown:
+			l.confirmMove(1)
+			return true
+		case ui.KeyTab:
+			l.confirmMove(1)
+			return true
+		}
+	}
+	return l.emojiTextKey(k)
 }
 
 // confirmPending runs the action the confirmation card describes.

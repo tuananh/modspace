@@ -245,6 +245,11 @@ func TestViewSystemConfirmation(t *testing.T) {
 	if l.cfg.frecency("cmd:restart", l.now()) != 0 {
 		t.Fatal("an unconfirmed command was counted as used")
 	}
+	tt.Key(0, ui.KeyRight)
+	tt.Frame()
+	if l.confirmChoice.Peek() != 1 {
+		t.Fatalf("confirm choice = %d, want action", l.confirmChoice.Peek())
+	}
 	tt.Key(0, ui.KeyEnter)
 	tt.Frame()
 	if ran != "reboot" {
@@ -252,6 +257,33 @@ func TestViewSystemConfirmation(t *testing.T) {
 	}
 	if l.pending.Peek() != nil {
 		t.Fatal("confirmation stayed open")
+	}
+}
+
+func TestViewSystemConfirmationDefaultsCancel(t *testing.T) {
+	l, _, tt := testLauncher(t)
+	ran := false
+	l.systemReboot = func() error { ran = true; return nil }
+	if err := tt.Focus("Search apps and commands"); err != nil {
+		t.Fatal(err)
+	}
+	tt.Type("reboot")
+	tt.Frame()
+	tt.Key(0, ui.KeyEnter)
+	tt.Frame()
+	if l.pending.Peek() == nil {
+		t.Fatal("restart did not ask for confirmation")
+	}
+	if l.confirmChoice.Peek() != 0 {
+		t.Fatalf("default confirm choice = %d, want cancel", l.confirmChoice.Peek())
+	}
+	tt.Key(0, ui.KeyEnter)
+	tt.Frame()
+	if ran {
+		t.Fatal("Enter ran the action instead of the default Cancel")
+	}
+	if l.pending.Peek() != nil {
+		t.Fatal("default Cancel did not close the confirmation")
 	}
 }
 
@@ -387,5 +419,35 @@ func TestSquareWindowCorners(t *testing.T) {
 	l.setSquareCorners(false)
 	if cfg.SquareCorners || l.metrics.radius <= 0 {
 		t.Fatalf("rounded: cfg=%v radius=%v", cfg.SquareCorners, l.metrics.radius)
+	}
+}
+
+func TestVolumePromptTabSelectsCancel(t *testing.T) {
+	l, _, tt := testLauncher(t)
+	set := -1
+	l.volumeSet = func(percent int) error { set = percent; return nil }
+	if err := tt.Focus("Search apps and commands"); err != nil {
+		t.Fatal(err)
+	}
+	tt.Type("set volume")
+	tt.Frame()
+	tt.Key(0, ui.KeyEnter)
+	tt.Frame()
+	if err := tt.Focus("Volume percentage"); err != nil {
+		t.Fatal(err)
+	}
+	tt.Type("42")
+	tt.Key(0, ui.KeyTab)
+	tt.Frame()
+	if l.volumeChoice.Peek() != 0 {
+		t.Fatalf("volume choice = %d, want cancel after Tab", l.volumeChoice.Peek())
+	}
+	tt.Key(0, ui.KeyEnter)
+	tt.Frame()
+	if l.volumeOpen.Peek() {
+		t.Fatal("volume prompt stayed open after cancel")
+	}
+	if set != -1 {
+		t.Fatalf("volume was set to %d after cancel", set)
 	}
 }

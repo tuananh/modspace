@@ -127,7 +127,8 @@ func (l *launcher) volumeOverlay() {
 			)
 			l.volumeInput = ui.TextInput(l.volumeDraft).
 				Placeholder("0–100").
-				OnSubmit(l.applyVolumePrompt).
+				OnSubmit(l.volumeSelected).
+				OnTextKey(l.volumeTextKey).
 				Label("Volume percentage").
 				Style(
 					s.Width(m.v(140)), s.Height(m.v(38)),
@@ -138,9 +139,12 @@ func (l *launcher) volumeOverlay() {
 					s.FontSize(m.v(16)), s.TextColor(colors.textPrimary),
 					s.TextAlign(s.Center),
 				)
-			ui.Row().Style(s.Gap(m.v(10)), s.Justify(s.Center), s.Align(s.Center), s.Padding(m.v(6), 0)).Children(func() {
-				l.confirmButton("Cancel", false, false, l.closeVolumePrompt)
-				l.confirmButton("Set", true, false, l.applyVolumePrompt)
+			ui.Dynamic(func() {
+				selected := l.volumeChoice.Get()
+				ui.Row().Style(s.Gap(m.v(10)), s.Justify(s.Center), s.Align(s.Center), s.Padding(m.v(6), 0)).Children(func() {
+					l.confirmButton("Cancel", false, false, selected == 0, l.closeVolumePrompt)
+					l.confirmButton("Set", true, false, selected == 1, l.applyVolumePrompt)
+				})
 			})
 		})
 	})
@@ -177,16 +181,19 @@ func (l *launcher) confirmOverlay() {
 				s.TextAlign(s.Center), s.LineHeight(1.4),
 				s.Padding(0, m.v(4)),
 			)
-			ui.Row().Style(s.Gap(m.v(10)), s.Justify(s.Center), s.Align(s.Center), s.Padding(m.v(6), 0)).Children(func() {
-				l.confirmButton("Cancel", false, false, l.cancelPending)
-				l.confirmButton(req.action, true, req.destructive, l.confirmPending)
+			ui.Dynamic(func() {
+				selected := l.confirmChoice.Get()
+				ui.Row().Style(s.Gap(m.v(10)), s.Justify(s.Center), s.Align(s.Center), s.Padding(m.v(6), 0)).Children(func() {
+					l.confirmButton("Cancel", false, false, selected == 0, l.cancelPending)
+					l.confirmButton(req.action, true, req.destructive, selected == 1, l.confirmPending)
+				})
 			})
 		})
 	})
 }
 
 // confirmButton draws one button of a confirmation card.
-func (l *launcher) confirmButton(label string, primary, destructive bool, fn func()) ui.Element {
+func (l *launcher) confirmButton(label string, primary, destructive, selected bool, fn func()) ui.Element {
 	m := l.metrics
 	bg, hover, ink := colors.controlFill, colors.controlHover, colors.textPrimary
 	if primary {
@@ -199,7 +206,11 @@ func (l *launcher) confirmButton(label string, primary, destructive bool, fn fun
 		s.Height(m.v(32)), s.Padding(0, m.v(16)), s.Radius(m.v(8)),
 		s.Background(bg), s.Hover(s.Background(hover)),
 		s.Align(s.Center), s.Justify(s.Center), s.Cursor(s.CursorPointer),
-	).OnClick(fn)
+	)
+	if selected {
+		row = row.Style(s.BorderWidth(m.v(2)), s.BorderColor(colors.textPrimary))
+	}
+	row.OnClick(fn)
 	row.Children(func() {
 		ui.Text(label).Style(s.FontSize(m.v(12.5)), s.FontWeight(s.Medium), s.TextColor(ink))
 	})
