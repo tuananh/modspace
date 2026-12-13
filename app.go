@@ -189,6 +189,7 @@ type launcher struct {
 	emojiEls         map[string]ui.Element
 	clipEls          map[string]ui.Element
 	clipImageCache   map[string]*ui.Bitmap
+	clipImagePending map[string]bool
 	clips            []clipItem
 	clipPending      bool
 	clipWatchOff     func()

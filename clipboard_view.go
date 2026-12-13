@@ -272,7 +272,7 @@ func (l *launcher) clipIcon(item clipItem) {
 		return
 	}
 	if item.Kind == clipImage {
-		if bmp := l.clipBitmap(item, 26); bmp != nil {
+		if bmp := l.clipThumb(item, 26); bmp != nil {
 			ui.Image(bmp).Fit(ui.Cover).Style(
 				s.Width(m.v(26)), s.Height(m.v(26)), s.NoShrink(true), s.Radius(m.v(7)),
 			)

@@ -404,6 +404,49 @@ func (l *launcher) cleanupClipImages() {
 	}
 }
 
+// clipThumb serves list thumbnails from cache. On a miss it starts a one-off
+// decode and repaints when ready; the list never blocks on image decoding.
+func (l *launcher) clipThumb(item clipItem, maxSide int) *ui.Bitmap {
+	if item.Kind != clipImage {
+		return nil
+	}
+	key := fmt.Sprintf("%s@%d", item.Image, maxSide)
+	if bmp := l.clipImageCache[key]; bmp != nil {
+		return bmp
+	}
+	if l.clipImagePending[key] {
+		return nil
+	}
+	if l.clipImagePending == nil {
+		l.clipImagePending = map[string]bool{}
+	}
+	l.clipImagePending[key] = true
+	go func() {
+		data, err := readClipImage(item)
+		var bmp *ui.Bitmap
+		if err == nil {
+			bmp, _ = ui.DecodeBitmapScaled(data, maxSide)
+		}
+		apply := func() {
+			delete(l.clipImagePending, key)
+			if bmp == nil {
+				return
+			}
+			if l.clipImageCache == nil {
+				l.clipImageCache = map[string]*ui.Bitmap{}
+			}
+			l.clipImageCache[key] = bmp
+			l.clipRev.Update(func(n int) int { return n + 1 })
+		}
+		if l.panel != nil {
+			l.panel.Update(apply)
+		} else {
+			apply()
+		}
+	}()
+	return nil
+}
+
 func (l *launcher) clipBitmap(item clipItem, maxSide int) *ui.Bitmap {
 	if item.Kind != clipImage {
 		return nil
@@ -578,6 +621,7 @@ func (l *launcher) clearClips() {
 	_ = saveClipHistory(nil)
 	l.cleanupClipImages()
 	l.clipImageCache = nil
+	l.clipImagePending = map[string]bool{}
 	l.showToast("Clipboard history cleared", toastPlain)
 }
 
