@@ -168,15 +168,26 @@ Rounded corners are explicitly X11-only. On Wayland the app returns early and
 relies on the compositor. A frameless square window is possible on compositors
 that do not round client surfaces.
 
-### GPU is the default, with no automatic fallback
+### GPU is the default, with a CPU retry for a failing start
 
-Relevant: [renderer.go](../renderer.go)
+Relevant: [renderer.go](../renderer.go), [renderer_supervisor.go](../renderer_supervisor.go)
 
-GPU rendering is the default. The CPU path is manual (`MYGO_GPU=0`). There is
-no vendor detection, GPU initialization test, or automatic retry with CPU.
+GPU rendering is the default. With it selected, modspace runs under a small
+supervisor: the app is started as a child and reports its first frame on a
+pipe. A child that exits with an error, or draws nothing for 20 seconds,
+before that is taken as a GPU failure and started again with the CPU
+renderer. The choice is saved as the CPU renderer, and the next palette open
+says it fell back and where to change it.
 
-NVIDIA proprietary, older Mesa, hybrid graphics, or a broken GSK renderer can
-produce a blank or broken palette until the user finds the CPU renderer setting.
+NVIDIA proprietary, older Mesa, hybrid graphics, or a broken GSK renderer no
+longer leave a blank palette without a way out. MyGo already draws in
+software when a GPU renderer fails at runtime, and mygo picks Cairo when there
+is no GPU device at all; the supervisor covers the rest, a renderer that
+cannot start or a driver that keeps the first frame from arriving.
+
+A user-chosen `GSK_RENDERER`, `GDK_DISABLE` or `GDK_DEBUG`, and `MYGO_GPU=0`,
+turn the supervisor off: that renderer choice is the user's. `MYGO_GPU=1` is
+still supervised, and a fallback sets `MYGO_GPU=0` for the retry.
 
 This is not a vendor-specific code path, but “GPU by default” is still an
 assumption about the graphics stack.
@@ -275,7 +286,7 @@ This is a distribution assumption, not only a desktop-shell one.
 3. Make global-shortcut failure visible and document compositor binding.
 4. Use the XDG Pictures directory and add KDE/XFCE screenshot tools.
 5. Handle non-systemd power/suspend paths or explain them clearly.
-6. Add automatic CPU renderer fallback or a startup diagnostic.
+6. Add automatic CPU renderer fallback or a startup diagnostic. (CPU retry done; see renderer_supervisor.go)
 7. Expand terminal/system-settings discovery and `$TERMINAL`.
 8. Decide whether to support Linux architectures beyond amd64/arm64.
 9. Document GTK 4.14/CGO packaging and add packaging tests.

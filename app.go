@@ -220,6 +220,7 @@ type launcher struct {
 	shortcut       string
 	shortcutErr    string
 	shortcutNotice bool
+	rendererNotice bool
 	shortcutRev    *ui.Signal[int]
 	settings       *mygo.Window
 	winW, winH     float32
@@ -1687,6 +1688,10 @@ func (l *launcher) show() {
 	if l.shortcutNotice {
 		l.shortcutNotice = false
 		l.showToast("No global shortcut. Set one in Preferences → General.", toastPlain)
+	}
+	if l.rendererNotice {
+		l.rendererNotice = false
+		l.showToast("GPU rendering failed. Using CPU; see Preferences → Appearance.", toastPlain)
 	}
 }
 

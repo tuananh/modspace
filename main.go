@@ -17,6 +17,11 @@ func main() {
 	if err := waitForDisplay(5 * time.Minute); err != nil {
 		log.Fatal(err)
 	}
+	// With the GPU renderer selected, run as a supervised child so a
+	// renderer that fails can be retried on the CPU.
+	if status, supervised := superviseRenderer(configPath()); supervised {
+		os.Exit(status)
+	}
 	launchView := parseLaunchView(os.Args[1:])
 	// GTK themes round a window's corners. On X11 without a compositor
 	// that clip is the window's own surface: the rounded-away pixels go
@@ -68,7 +73,13 @@ window { border-radius: 0; }
 		pm := newPaletteMetrics(m)
 		l = newLauncher(cfg, pm, newLook(pm), d)
 		l.initialView = launchView
+		l.rendererNotice = os.Getenv(rendererFallbackMarker) != ""
 		l.ready()
+		if l.panel != nil {
+			// A supervised GPU run reports its first frame here; a run that
+			// never reaches this is retried on the CPU.
+			l.panel.OnReadyToShow(signalRendererReady)
+		}
 	})
 	if err := mygo.App.Run(); err != nil {
 		log.Fatal(err)

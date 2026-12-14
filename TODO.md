@@ -89,7 +89,7 @@ desktop environments, GPU vendors and non-systemd distros. Full audit:
 - [ ] Add non-systemd power/suspend paths or clear, actionable errors.
 - [ ] Use `xdg-user-dir PICTURES` for screenshots and add Spectacle,
       xfce4-screenshooter, Cinnamon and MATE screenshot tools.
-- [ ] Add a GPU initialization fallback to the CPU renderer, or a startup
+- [x] Add a GPU initialization fallback to the CPU renderer, or a startup
       diagnostic that tells the user how to switch.
 
 ### Desktop coverage
