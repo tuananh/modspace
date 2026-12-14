@@ -1,8 +1,9 @@
 # Linux compatibility
 
-modspace targets Linux desktops broadly, but a few parts still assume a
-particular display server, desktop utility set, or build environment. The
-core windowing stack is delegated to MyGo and is mostly portable. The
+modspace aims to behave predictably across X11, Wayland, major desktop
+environments, GPU vendors and non-systemd distros, but a few parts still
+assume a particular display server, desktop utility set, or build environment.
+The core windowing stack is delegated to MyGo and is mostly portable. The
 remaining assumptions are concentrated in Wayland focus handling, screenshot
 helpers, and packaging.
 
@@ -156,10 +157,35 @@ This is a distribution assumption, not only a desktop-shell one.
 | Display | single monitor, multi-monitor, HiDPI/fractional scaling |
 | Runtime | minimal Wayland without X11 libs; no tray; no color emoji font |
 
-## Hardening priorities
+## Remaining work
 
-1. Dismiss correctly on Wayland, without breaking mod+drag.
-2. Use the XDG Pictures directory and add Spectacle, xfce4-screenshooter,
-   Cinnamon and MATE screenshot tools.
-3. Decide whether to support Linux architectures beyond amd64/arm64.
-4. Document GTK 4.14/CGO packaging and add packaging tests.
+### High priority
+
+- [ ] Fix Wayland click-outside dismissal. The current X11-only pointer query
+      makes the blur handler keep the palette open.
+- [ ] Use `xdg-user-dir PICTURES` for screenshots and add Spectacle,
+      xfce4-screenshooter, Cinnamon and MATE screenshot tools.
+
+### Desktop coverage
+
+- [ ] Audit GNOME, KDE, XFCE, Cinnamon, MATE, LXQt, i3, Sway and Hyprland
+      for tray, panel, focus and multi-monitor behavior.
+- [ ] Verify window placement and rounded corners on Wayland compositors that
+      do not let clients position windows.
+
+### Build and packaging
+
+- [ ] Decide the supported Linux architecture set. Several helpers are
+      compiled only for amd64 and arm64.
+- [ ] Document GTK 4.14 + CGO build requirements and test on Ubuntu 24.04,
+      Fedora, Arch, Debian 13 and one non-systemd distro.
+- [ ] Add a runtime dependency check or a clear first-run error for missing
+      GTK, X11, icon themes or color emoji fonts.
+
+## Done when
+
+- Clicking outside dismisses the palette on both X11 and Wayland.
+- Lock, logout, suspend, screenshot and shortcut actions work or fail with a
+  clear explanation on every supported desktop.
+- The supported architecture, distro and GTK requirements are documented and
+  tested.

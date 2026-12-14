@@ -152,11 +152,9 @@ Crawler isolation:
 
 - Put the crawler in `internal/fileindex`.
 - Run it on a dedicated goroutine.
-- For the first full build, optionally spawn the same modspace binary in a
-  hidden `--file-index-helper` mode. This keeps the crawl's peak memory out of
-  the long-lived palette process while still shipping one executable.
-
-The helper is not a dependency. It is the same binary, selected by a flag.
+- Stay in process initially; add a same-binary helper mode
+  (`--file-index-helper`) only if the crawl's peak memory proves disruptive.
+  The helper is not a dependency: it is the same binary, selected by a flag.
 
 ## Ignore rules
 
@@ -416,6 +414,49 @@ Practical problems with embedding:
 excellent, but the extra process and lack of live updates work against the
 interaction model. If whole-disk scale becomes a requirement, add a Go trigram
 index instead. That keeps one process, one binary, and the same event loop.
+
+## Implementation checklist
+
+- [ ] Build a compact filename-only index under
+      `~/.cache/modspace/file-index-v1.bin`, memory-mapped at query time.
+- [ ] Default scope is `$HOME`; allow extra folders, excluding system paths.
+- [ ] Crawl with `getdents64`, bounded parallelism and `d_type`; do not cross
+      mount points or follow symlinks.
+- [ ] Use built-in ignore rules plus `.gitignore`, `.ignore`, `.git/info/exclude`
+      and `.modignore`; prune ignored directories before opening them.
+- [ ] Index each unique name once and keep folder children contiguous.
+- [ ] Query with character masks and substring matching; rank by exact,
+      prefix, word boundary, frecency and path length.
+- [ ] Keep the top results only; never sort the whole result set.
+- [ ] Run queries on multiple cores and cancel superseded keystrokes.
+- [ ] Empty query shows recent files.
+- [ ] Add a **Search Files** command and a launcher keyword.
+- [ ] Open, reveal, copy path, copy file and Quick Look equivalents.
+- [ ] Show a native loading/progress state while the first index builds.
+- [ ] Persist the index atomically and invalidate it when scope, ignore or
+      hidden-file settings change.
+- [ ] Track inotify changes with a debounced directory re-list and overlay.
+- [ ] Degrade to periodic rebuild when inotify is unavailable or overflows.
+- [ ] Keep all filesystem work off the UI thread.
+- [ ] Add a Preferences section for scopes, hidden files, ignore patterns and
+      rebuilding the index.
+
+## Later
+
+- Content search through a separate on-demand scanner.
+- Trigram posting lists for tens of millions of files.
+- fanotify path for very large trees.
+- Network and removable scopes.
+- File-type filters and saved searches.
+
+## Done when
+
+- Typing in the palette returns ranked file hits within the target latency.
+- New, renamed and deleted files appear without a manual rebuild.
+- No external binary or daemon is required.
+- The index is local, permission-safe and survives restarts.
+- Tests cover crawl, ignore rules, ranking, invalidation, overflow recovery
+  and concurrent queries.
 
 ## Open questions
 
