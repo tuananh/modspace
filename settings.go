@@ -521,7 +521,8 @@ func (l *launcher) settingsApplications(m paletteMetrics) {
 					ui.Text("Installed apps").Style(s.FontSize(m.v(13)), s.FontWeight(s.Medium), s.TextColor(colors.textPrimary))
 					ui.Text(func() string {
 						n := len(l.entries.Get()) - len(l.commands)
-						return fmt.Sprintf("%d applications and %d commands", n, len(l.commands))
+						commands := len(availableEntries(l.commands))
+						return fmt.Sprintf("%d applications and %d commands", n, commands)
 					}).Style(s.FontSize(m.v(12)), s.TextColor(colors.textTertiary))
 				})
 				settingsButton(m, "Reload", func() {
@@ -810,6 +811,7 @@ func (l *launcher) settingsSystemCard(m paletteMetrics) {
 		line("Restart: " + methodOrUnavailable(l.powerMethod(powerRestartKind)))
 		line("Suspend: " + methodOrUnavailable(l.powerMethod(powerSuspendKind)))
 		line("Log Out: " + methodOrUnavailable(l.logoutMethod()))
+		line("System Settings: " + l.systemSettingsText())
 	})
 }
 

@@ -45,6 +45,10 @@ type entry struct {
 
 	// keepOpen commands act inside the palette and do not dismiss it.
 	keepOpen bool
+
+	// available, when set, reports whether the entry is offered on this
+	// machine; nil offers it always.
+	available func() bool
 }
 
 func (e entry) isApp() bool { return e.kind == kindApp }
@@ -240,8 +244,9 @@ func (l *launcher) commandEntries() []entry {
 		{
 			id: "cmd:settings", kind: kindCommand, name: "System Settings", subtitle: "Command",
 			glyph: glyphGear, tint: tintGray,
-			keywords: []string{"control center", "gnome control center", "preferences", "settings"},
-			run:      l.openSystemSettings,
+			keywords:  []string{"control center", "gnome control center", "preferences", "settings"},
+			available: l.systemSettingsAvailable,
+			run:       l.openSystemSettings,
 		},
 		{
 			id: "cmd:lock", kind: kindCommand, name: "Lock Screen", subtitle: "Command",
@@ -462,6 +467,17 @@ func (l *launcher) commandEntries() []entry {
 		}
 	}
 	return entries
+}
+
+// availableEntries drops the entries this machine does not offer.
+func availableEntries(all []entry) []entry {
+	offered := make([]entry, 0, len(all))
+	for _, e := range all {
+		if e.available == nil || e.available() {
+			offered = append(offered, e)
+		}
+	}
+	return offered
 }
 
 // buildSections lays out what the palette shows for a query: Favorites and

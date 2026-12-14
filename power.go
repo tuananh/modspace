@@ -184,6 +184,9 @@ func detectDesktop(getenv func(string) string) string {
 		{"mate", []string{"mate"}},
 		{"xfce", []string{"xfce"}},
 		{"lxqt", []string{"lxqt"}},
+		{"deepin", []string{"deepin", "dde"}},
+		{"ukui", []string{"ukui"}},
+		{"lxde", []string{"lxde"}},
 		{"gnome", []string{"gnome"}},
 	} {
 		for _, marker := range d.markers {

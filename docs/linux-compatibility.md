@@ -4,7 +4,7 @@ modspace targets Linux desktops broadly, but a few parts still assume a
 particular display server, desktop utility set, or build environment. The
 core windowing stack is delegated to MyGo and is mostly portable. The
 remaining assumptions are concentrated in Wayland focus handling, screenshot
-helpers, desktop-settings discovery, and packaging.
+helpers, and packaging.
 
 ## What already travels well
 
@@ -92,14 +92,6 @@ Rounded corners are explicitly X11-only. On Wayland the app returns early and
 relies on the compositor. A frameless square window is possible on compositors
 that do not round client surfaces.
 
-### System settings discovery
-
-Relevant: [app.go](../app.go)
-
-System Settings covers GNOME, KDE, XFCE, Cinnamon, MATE and LXQt. It does not
-cover Budgie, Deepin, UKUI or LXDE, though it gracefully falls back to opening
-the config directory.
-
 ### Non-amd64/arm64 Linux
 
 Relevant: [shape_x11.go](../shape_x11.go), [display_wait_linux.go](../display_wait_linux.go),
@@ -169,6 +161,5 @@ This is a distribution assumption, not only a desktop-shell one.
 1. Dismiss correctly on Wayland, without breaking mod+drag.
 2. Use the XDG Pictures directory and add Spectacle, xfce4-screenshooter,
    Cinnamon and MATE screenshot tools.
-3. Expand System Settings discovery for Budgie, Deepin, UKUI and LXDE.
-4. Decide whether to support Linux architectures beyond amd64/arm64.
-5. Document GTK 4.14/CGO packaging and add packaging tests.
+3. Decide whether to support Linux architectures beyond amd64/arm64.
+4. Document GTK 4.14/CGO packaging and add packaging tests.

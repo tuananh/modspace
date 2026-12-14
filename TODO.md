@@ -96,7 +96,7 @@ assumptions: [docs/linux-compatibility.md](docs/linux-compatibility.md).
 
 - [x] Expand terminal discovery with `$TERMINAL`, Ghostty, qterminal,
       lxterminal, terminator, tilix, urxvt, st and Guake/Yakuake.
-- [ ] Expand System Settings discovery for Budgie, Deepin, UKUI and LXDE.
+- [x] Expand System Settings discovery for Budgie, Deepin, UKUI and LXDE.
 - [ ] Audit GNOME, KDE, XFCE, Cinnamon, MATE, LXQt, i3, Sway and Hyprland
       for tray, panel, focus and multi-monitor behavior.
 - [ ] Verify window placement and rounded corners on Wayland compositors that

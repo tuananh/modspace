@@ -373,7 +373,7 @@ func (l *launcher) view() {
 	l.viewReady = true
 	l.sections = ui.NewMemoFunc(func() []launcherSection {
 		l.usageRev.Get() // recompute as usage changes
-		return buildSections(l.entries.Get(), l.query.Get(), l.favorites.Get(), l.cfg, l.now(), l.openAIQuery)
+		return buildSections(availableEntries(l.entries.Get()), l.query.Get(), l.favorites.Get(), l.cfg, l.now(), l.openAIQuery)
 	}, sectionsEqual)
 	l.rows = ui.NewMemoFunc(func() []listRow { return buildRows(l.sections.Get()) }, rowsEqual)
 	l.emojiMemo = ui.NewMemoFunc(func() emojiResults {
@@ -1859,6 +1859,7 @@ func (l *launcher) ready() {
 	// Detect and log what this machine uses to power off, restart, suspend
 	// and log out, so the choice is in the journal and in Preferences.
 	l.power()
+	logf("settings: %s", l.systemSettingsText())
 	migrateLegacyCache()
 	l.loadClips()
 	primed, cacheFresh, missingIcons := l.primeAppCache()
@@ -1935,29 +1936,6 @@ func (l *launcher) openTerminal() error {
 		return nil
 	}
 	return errors.New("no terminal emulator was found")
-}
-
-// openSystemSettings opens the desktop's settings application, or the
-// user's config folder where there is none.
-func (l *launcher) openSystemSettings() error {
-	for _, name := range []string{
-		"gnome-control-center", "systemsettings", "xfce4-settings-manager",
-		"cinnamon-settings", "mate-control-center", "lxqt-config",
-	} {
-		if path, err := exec.LookPath(name); err == nil {
-			cmd := exec.Command(path)
-			if err := cmd.Start(); err != nil {
-				continue
-			}
-			_ = cmd.Process.Release()
-			return nil
-		}
-	}
-	dir, err := os.UserConfigDir()
-	if err != nil {
-		return err
-	}
-	return l.openPath(dir)
 }
 
 // takeScreenshot saves the screen to Pictures/modspace with the desktop's

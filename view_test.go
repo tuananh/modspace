@@ -11,6 +11,10 @@ import (
 )
 
 func testLauncher(t *testing.T) (*launcher, *config, *ui.Tester) {
+	return testLauncherWithDesktop(t, "i3")
+}
+
+func testLauncherWithDesktop(t *testing.T, desktop string) (*launcher, *config, *ui.Tester) {
 	t.Helper()
 	cfg := defaultConfig()
 	cfg.path = filepath.Join(t.TempDir(), "config.json")
@@ -33,7 +37,7 @@ func testLauncher(t *testing.T) (*launcher, *config, *ui.Tester) {
 	l.systemReboot = func() error { return nil }
 	l.systemLogout = func() error { return nil }
 	l.powerDetectFn = func() powerStack {
-		return powerStack{Init: "systemd", Login: "systemd-logind", Desktop: "i3", Session: "1"}
+		return powerStack{Init: "systemd", Login: "systemd-logind", Desktop: desktop, Session: "1"}
 	}
 	l.setSystemTheme = func(bool) {}
 	l.volumeSet = func(int) error { return nil }
@@ -476,6 +480,8 @@ func TestViewSettingsSystemCard(t *testing.T) {
 		"Restart: systemd-logind via loginctl",
 		"Suspend: systemd-logind via loginctl",
 		"Log Out: i3 via i3-msg",
+		// i3 has no settings application, so the command is not offered.
+		"System Settings: not offered",
 	} {
 		if !tt.HasText(want) {
 			t.Errorf("missing %q in %v", want, tt.Texts())
