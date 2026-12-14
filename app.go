@@ -221,6 +221,9 @@ type launcher struct {
 	shortcutErr    string
 	shortcutNotice bool
 	rendererNotice bool
+	powerOnce      sync.Once
+	powerInfo      powerStack
+	powerDetectFn  func() powerStack
 	shortcutRev    *ui.Signal[int]
 	settings       *mygo.Window
 	winW, winH     float32
@@ -1467,71 +1470,6 @@ func (l *launcher) confirmPending() {
 	})
 }
 
-// powerOff asks the system to shut down.
-func (l *launcher) powerOff() error {
-	for _, args := range [][]string{{"systemctl", "poweroff"}, {"loginctl", "poweroff"}} {
-		if err := startDetached(args...); err == nil {
-			return nil
-		}
-	}
-	return errors.New("shutdown needs systemd")
-}
-
-// reboot asks the system to restart.
-func (l *launcher) reboot() error {
-	for _, args := range [][]string{{"systemctl", "reboot"}, {"loginctl", "reboot"}} {
-		if err := startDetached(args...); err == nil {
-			return nil
-		}
-	}
-	return errors.New("restart needs systemd")
-}
-
-// logOut ends the desktop session, using the session manager of the desktop
-// that is running.
-func (l *launcher) logOut() error {
-	desktop := strings.ToLower(os.Getenv("XDG_CURRENT_DESKTOP") + " " + os.Getenv("DESKTOP_SESSION"))
-	candidates := []struct {
-		desktop string
-		args    []string
-	}{
-		{"i3", []string{"i3-msg", "exit"}},
-		{"sway", []string{"swaymsg", "exit"}},
-		{"gnome", []string{"gnome-session-quit", "--logout", "--no-prompt"}},
-		{"xfce", []string{"xfce4-session-logout", "--logout"}},
-		{"cinnamon", []string{"cinnamon-session-quit", "--logout", "--no-prompt"}},
-	}
-	for _, c := range candidates {
-		if strings.Contains(desktop, c.desktop) && startDetached(c.args...) == nil {
-			return nil
-		}
-	}
-	if sid := os.Getenv("XDG_SESSION_ID"); sid != "" {
-		if startDetached("loginctl", "terminate-session", sid) == nil {
-			return nil
-		}
-	}
-	if user := os.Getenv("USER"); user != "" {
-		return startDetached("loginctl", "terminate-user", user)
-	}
-	return errors.New("could not find how to log out")
-}
-
-// startDetached starts a program and lets it outlive modspace.
-func startDetached(args ...string) error {
-	if len(args) == 0 {
-		return errors.New("empty command")
-	}
-	if _, err := exec.LookPath(args[0]); err != nil {
-		return err
-	}
-	cmd := exec.Command(args[0], args[1:]...)
-	if err := cmd.Start(); err != nil {
-		return err
-	}
-	return cmd.Process.Release()
-}
-
 // palettePosition returns the window's top-left corner on the display with
 // the pointer: centered, a fifth of the way down.
 func (l *launcher) palettePosition() (winX, winY int) {
@@ -1918,6 +1856,9 @@ func (l *launcher) setUpTray() {
 
 // ready creates the palette window and starts the services around it.
 func (l *launcher) ready() {
+	// Detect and log what this machine uses to power off, restart, suspend
+	// and log out, so the choice is in the journal and in Preferences.
+	l.power()
 	migrateLegacyCache()
 	l.loadClips()
 	primed, cacheFresh, missingIcons := l.primeAppCache()
@@ -2017,22 +1958,6 @@ func (l *launcher) openSystemSettings() error {
 		return err
 	}
 	return l.openPath(dir)
-}
-
-func (l *launcher) suspend() error {
-	for _, args := range [][]string{{"systemctl", "suspend"}, {"loginctl", "suspend"}} {
-		path, err := exec.LookPath(args[0])
-		if err != nil {
-			continue
-		}
-		cmd := exec.Command(path, args[1:]...)
-		if err := cmd.Start(); err != nil {
-			return err
-		}
-		_ = cmd.Process.Release()
-		return nil
-	}
-	return errors.New("suspend needs systemd")
 }
 
 // takeScreenshot saves the screen to Pictures/modspace with the desktop's

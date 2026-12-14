@@ -86,7 +86,7 @@ desktop environments, GPU vendors and non-systemd distros. Full audit:
       verify i3, Sway and Hyprland actually lock.
 - [x] Surface global-shortcut failure in Preferences and document binding the
       shortcut in the compositor when no portal is available.
-- [ ] Add non-systemd power/suspend paths or clear, actionable errors.
+- [x] Add non-systemd power/suspend paths or clear, actionable errors.
 - [ ] Use `xdg-user-dir PICTURES` for screenshots and add Spectacle,
       xfce4-screenshooter, Cinnamon and MATE screenshot tools.
 - [x] Add a GPU initialization fallback to the CPU renderer, or a startup

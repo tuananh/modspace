@@ -32,6 +32,9 @@ func testLauncher(t *testing.T) (*launcher, *config, *ui.Tester) {
 	l.systemPoweroff = func() error { return nil }
 	l.systemReboot = func() error { return nil }
 	l.systemLogout = func() error { return nil }
+	l.powerDetectFn = func() powerStack {
+		return powerStack{Init: "systemd", Login: "systemd-logind", Desktop: "i3", Session: "1"}
+	}
 	l.setSystemTheme = func(bool) {}
 	l.volumeSet = func(int) error { return nil }
 	l.volumeToggle = func() error { return nil }
@@ -450,4 +453,56 @@ func TestVolumePromptTabSelectsCancel(t *testing.T) {
 	if set != -1 {
 		t.Fatalf("volume was set to %d after cancel", set)
 	}
+}
+
+func TestViewSettingsSystemCard(t *testing.T) {
+	l, _, _ := testLauncher(t)
+	dir := t.TempDir()
+	writeFakeCommand(t, dir, "loginctl", "exit 0")
+	writeFakeCommand(t, dir, "i3-msg", "exit 0")
+	t.Setenv("PATH", dir)
+	tt := settingsTester(t, l)
+	if tt.HasText("Detected: systemd · systemd-logind · i3") {
+		t.Fatal("power diagnostics should not be on the General tab")
+	}
+	if err := tt.Click("Debug"); err != nil {
+		t.Fatal(err)
+	}
+	tt.Frame()
+	for _, want := range []string{
+		"System",
+		"Detected: systemd · systemd-logind · i3",
+		"Shut Down: systemd-logind via loginctl",
+		"Restart: systemd-logind via loginctl",
+		"Suspend: systemd-logind via loginctl",
+		"Log Out: i3 via i3-msg",
+	} {
+		if !tt.HasText(want) {
+			t.Errorf("missing %q in %v", want, tt.Texts())
+		}
+	}
+}
+
+func TestPowerConfirmShowsMethod(t *testing.T) {
+	l, _, _ := testLauncher(t)
+	dir := t.TempDir()
+	writeFakeCommand(t, dir, "loginctl", "exit 0")
+	t.Setenv("PATH", dir)
+	for _, e := range l.entries.Peek() {
+		if e.id != "cmd:restart" {
+			continue
+		}
+		if err := e.run(); err != nil {
+			t.Fatalf("restart command: %v", err)
+		}
+		req := l.pending.Peek()
+		if req == nil {
+			t.Fatal("no confirmation was raised")
+		}
+		if !strings.Contains(req.body, "Using systemd-logind via loginctl.") {
+			t.Fatalf("confirmation body = %q, want the method named", req.body)
+		}
+		return
+	}
+	t.Fatal("the Restart command was not in the palette")
 }

@@ -126,6 +126,7 @@ func (l *launcher) settingsSidebar(m paletteMetrics) {
 		l.settingsTabButton(m, "ai", "AI", glyphSpark)
 		l.settingsTabButton(m, "extensions", "Extensions", glyphGlobe)
 		l.settingsTabButton(m, "data", "Data", glyphInfo)
+		l.settingsTabButton(m, "debug", "Debug", glyphFlask)
 		ui.Spacer()
 		ui.Text(appName+" "+appVersion).Style(
 			s.FontSize(m.v(10.5)), s.TextColor(colors.textTertiary),
@@ -176,6 +177,8 @@ func (l *launcher) settingsHeader(m paletteMetrics) {
 		title, description = "Extensions", "Install and run Raycast extensions."
 	case "data":
 		title, description = "Data", "Configuration and local state."
+	case "debug":
+		title, description = "Debug", "What modspace detected on this machine."
 	}
 	ui.Row().Style(
 		s.Width(s.Fill), s.Height(m.v(72)), s.Padding(0, m.v(28)),
@@ -205,6 +208,8 @@ func (l *launcher) settingsContent() {
 		l.settingsExtensions(m)
 	case "data":
 		l.settingsData(m)
+	case "debug":
+		l.settingsSystemCard(m)
 	default:
 		l.settingsGeneral(m)
 	}
@@ -789,6 +794,31 @@ func settingsRow(m paletteMetrics, title, hint string, control func()) {
 		})
 		control()
 	})
+}
+
+// settingsSystemCard shows what modspace detected for powering the machine
+// and ending the session, and the method each action will use first, so the
+// choice is visible before it matters.
+func (l *launcher) settingsSystemCard(m paletteMetrics) {
+	stack := l.power()
+	line := func(text string) {
+		ui.Text(text).Style(s.FontSize(m.v(11.5)), s.TextColor(colors.textTertiary))
+	}
+	settingsCard(m, "System", func() {
+		line("Detected: " + stack.describe())
+		line("Shut Down: " + methodOrUnavailable(l.powerMethod(powerOffKind)))
+		line("Restart: " + methodOrUnavailable(l.powerMethod(powerRestartKind)))
+		line("Suspend: " + methodOrUnavailable(l.powerMethod(powerSuspendKind)))
+		line("Log Out: " + methodOrUnavailable(l.logoutMethod()))
+	})
+}
+
+// methodOrUnavailable names what an action lacks when no method is installed.
+func methodOrUnavailable(method string) string {
+	if method == "" {
+		return "not available"
+	}
+	return method
 }
 
 // settingsButton is a small quiet button for the settings screen.

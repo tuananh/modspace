@@ -257,7 +257,7 @@ func (l *launcher) commandEntries() []entry {
 			run: func() error {
 				l.pending.Set(&confirmRequest{
 					title:       "Log out of this session?",
-					body:        "All applications will close, and you will return to the login screen.",
+					body:        withMethod("All applications will close, and you will return to the login screen.", l.logoutMethod()),
 					action:      "Log Out",
 					glyph:       glyphLogout,
 					tint:        tintOrange,
@@ -275,7 +275,7 @@ func (l *launcher) commandEntries() []entry {
 			run: func() error {
 				l.pending.Set(&confirmRequest{
 					title:       "Restart this computer?",
-					body:        "All running applications will close. Unsaved work may be lost.",
+					body:        withMethod("All running applications will close. Unsaved work may be lost.", l.powerMethod(powerRestartKind)),
 					action:      "Restart",
 					glyph:       glyphRefresh,
 					tint:        tintOrange,
@@ -293,7 +293,7 @@ func (l *launcher) commandEntries() []entry {
 			run: func() error {
 				l.pending.Set(&confirmRequest{
 					title:       "Shut down this computer?",
-					body:        "All running applications will close. Unsaved work may be lost.",
+					body:        withMethod("All running applications will close. Unsaved work may be lost.", l.powerMethod(powerOffKind)),
 					action:      "Shut Down",
 					glyph:       glyphPower,
 					tint:        tintRed,

@@ -101,24 +101,38 @@ GNOME and KDE users can create a custom keyboard shortcut that runs
 
 Some desktops still do not provide the GlobalShortcuts portal. That is a
 desktop limitation, not a registration bug, and the fallback is explicit.
-### Power actions assume systemd/logind
+### Power and session actions follow the detected stack
 
-Relevant: [app.go](../app.go), [app.go](../app.go)
+Relevant: [power.go](../power.go), [app.go](../app.go), [settings.go](../settings.go)
 
-Shutdown, restart, and suspend only try:
+modspace detects the stack a machine runs instead of assuming systemd: the
+init from `/proc/1/comm` and the runtime markers (`/run/systemd/system`,
+`/run/openrc`, `/run/runit` or `/etc/runit`, `/run/s6`, `/run/dinit`), a
+login manager from whether `loginctl list-sessions` answers (systemd-logind
+or elogind), and the desktop from the session environment. The detection is
+logged at startup (`power: systemd · systemd-logind · i3`) and shown in
+Preferences → Debug with the method each action uses first, e.g.
+`Shut Down: systemd-logind via loginctl` or `Log Out: i3 via i3-msg`, and
+`not available` where nothing is installed.
 
-```text
-systemctl ...
-loginctl ...
-```
+The commands tried, in order, are the login manager (`loginctl`), the
+detected init's own tool (`systemctl`, `openrc-shutdown --poweroff|--reboot
+now`, runit's `shutdown -P|-r now` or `zzz`), then the generic init commands
+of non-systemd systems (`shutdown`, `poweroff`, `reboot`) and `pm-suspend`.
+Commands of stacks that were not detected are not tried, and a confirmation
+naming an action also names the method it will use.
 
-On Alpine, Void, Artix/OpenRC, and other non-systemd systems these can fail.
-`loginctl` may exist through elogind, but there is no login1 D-Bus fallback and
-no clear non-systemd message.
+A command that is missing is skipped, one that exits with failure in its
+first moments is reported and the next is tried, and one still running after
+that is taken as under way (poweroff and suspend block while the machine goes
+down or sleeps). Errors name the detected stack and the failure.
 
-Logout has desktop-specific commands for i3, Sway, GNOME, XFCE and Cinnamon,
-then falls back to `loginctl terminate-session`. That fallback is abrupt and
-may fail without systemd/elogind.
+Logout uses the desktop's own command (i3, Sway, Hyprland, GNOME and Budgie,
+KDE Plasma, XFCE, Cinnamon, MATE, LXQt), then the login manager's
+`terminate-session` for this user's seat-bearing session, found from
+`XDG_SESSION_ID` or `loginctl list-sessions`. It never runs
+`terminate-user`, which would end every process the user has, and it does not
+guess when the session id is unknown.
 
 ### Screenshot helper coverage
 
@@ -282,7 +296,7 @@ This is a distribution assumption, not only a desktop-shell one.
 2. Try compositor-specific lockers before `loginctl`; add `hyprlock`.
 3. Make global-shortcut failure visible and document compositor binding.
 4. Use the XDG Pictures directory and add KDE/XFCE screenshot tools.
-5. Handle non-systemd power/suspend paths or explain them clearly.
+5. Handle non-systemd power/suspend paths or explain them clearly. (Detection and init fallbacks done; see power.go)
 6. Add automatic CPU renderer fallback or a startup diagnostic. (CPU retry done; see renderer_supervisor.go)
 7. Expand terminal/system-settings discovery and `$TERMINAL`.
 8. Decide whether to support Linux architectures beyond amd64/arm64.
