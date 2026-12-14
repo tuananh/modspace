@@ -75,8 +75,8 @@ milliseconds, with no external package, daemon or helper binary. Design:
 ## 2. Linux compatibility hardening
 
 **Goal:** make the launcher behave predictably across X11, Wayland, major
-desktop environments, GPU vendors and non-systemd distros. Full audit:
-[docs/linux-compatibility.md](docs/linux-compatibility.md).
+desktop environments, GPU vendors and non-systemd distros. Remaining
+assumptions: [docs/linux-compatibility.md](docs/linux-compatibility.md).
 
 ### High priority
 
