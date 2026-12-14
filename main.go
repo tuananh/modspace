@@ -14,6 +14,9 @@ import (
 )
 
 func main() {
+	// Name the program before GTK starts, so WM_CLASS and the app id are
+	// modspace whatever the executable is called.
+	setProgramName(appName)
 	if err := waitForDisplay(5 * time.Minute); err != nil {
 		log.Fatal(err)
 	}

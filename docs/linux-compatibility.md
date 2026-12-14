@@ -22,6 +22,8 @@ helpers, Wayland focus handling, and packaging.
 - There is no NVIDIA- or AMD-specific code; both vendors use the same
   MyGo/GTK/Mesa/GSK path.
 - X11 helpers degrade to no-ops when `WAYLAND_DISPLAY` is set.
+- `WM_CLASS` and the app id are `modspace` whatever the executable is
+  called, matching the desktop entry's `StartupWMClass` and window rules.
 
 ## High-risk assumptions
 
