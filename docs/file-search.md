@@ -97,7 +97,8 @@ Conceptual layout:
 Header
   magic, version, policy fingerprint
   scope table offsets
-  name table offset
+  name metadata offset
+  name bytes offset
   folder table offset
   entry table offset
   overlay generation
@@ -105,17 +106,24 @@ Header
 Folders
   each folder's children start..end and subtree end
 
-Names
+Name metadata (fixed width, scanned by queries)
+  character mask (64-bit)
+  name bytes offset
+  first entry id
+
+Name bytes
   unique name bytes once
   lowercase/folded form once
-  character mask (64-bit)
-  first entry id
 
 Entries, grouped by folder and sorted by name bytes
   name id
   mtime
   flags (directory, hidden, symlink, executable, ignored)
 ```
+
+The name metadata is fixed-width and contiguous, separate from the name bytes,
+so a query scans masks and offsets without touching the strings; a name's
+bytes are read only when its mask matches. Keep each section page-aligned.
 
 No parent column. A folder's children are contiguous, so the parent is the
 block containing the entry. The first entry of a folder is its first child.
@@ -306,7 +314,12 @@ searchable before external scopes finish.
 
 - One index-owner goroutine.
 - Reader access through an immutable snapshot pointer.
-- Crawler writes a new snapshot; swap with an atomic pointer.
+- A new generation is written to a temporary file, fsynced and renamed into
+  place; the live index is never modified in place. The snapshot pointer is
+  swapped only after the rename.
+- Snapshots are reference-counted: the owner holds the current one and each
+  query takes one while it runs; a superseded mapping is unmapped only when
+  its last reference is released.
 - Query workers read the snapshot without locks.
 - Overlay updates are serialized on the owner goroutine.
 - The UI only receives ranked row models, never filesystem calls.
@@ -448,6 +461,10 @@ index instead. That keeps one process, one binary, and the same event loop.
 - fanotify path for very large trees.
 - Network and removable scopes.
 - File-type filters and saved searches.
+- Persistent base and overlay generations, searched together with overlay
+  paths masking their base entries, if full rebuilds become too expensive.
+- Per-root index segments so adding or removing a scope does not invalidate
+  the home index.
 
 ## Done when
 
