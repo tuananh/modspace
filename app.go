@@ -1978,17 +1978,15 @@ func (l *launcher) ready() {
 	go l.refreshCalcRates()
 }
 
-// openTerminal starts the user's terminal emulator.
+// openTerminal starts the user's terminal emulator: $TERMINAL when it names
+// one that can start, then the terminals modspace knows.
 func (l *launcher) openTerminal() error {
-	for _, name := range []string{
-		"x-terminal-emulator", "foot", "alacritty", "kitty", "wezterm",
-		"gnome-terminal", "konsole", "xfce4-terminal", "xterm",
-	} {
-		path, err := exec.LookPath(name)
+	for _, args := range terminalCandidates(os.Getenv) {
+		path, err := exec.LookPath(args[0])
 		if err != nil {
 			continue
 		}
-		cmd := exec.Command(path)
+		cmd := exec.Command(path, args[1:]...)
 		if err := cmd.Start(); err != nil {
 			continue
 		}

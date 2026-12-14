@@ -194,22 +194,19 @@ assumption about the graphics stack.
 
 ### Terminal and desktop-settings lists
 
-Relevant: [app.go](../app.go), [catalog.go](../catalog.go)
+Relevant: [app.go](../app.go), [terminal.go](../terminal.go), [catalog.go](../catalog.go)
 
-The terminal chooser omits common terminals:
+The terminal chooser tries `$TERMINAL` first, split on whitespace so it may
+carry arguments, and falls back to the list modspace knows when it does not
+name something that can start:
 
 ```text
-ghostty
-qterminal
-lxterminal
-terminator
-tilix
-urxvt
-st
-guake / yakuake
+x-terminal-emulator, ghostty, foot, alacritty, kitty, wezterm,
+gnome-terminal, konsole, xfce4-terminal, qterminal, lxterminal,
+terminator, tilix, urxvt, st, xterm, guake, yakuake
 ```
 
-It does not consult `$TERMINAL`.
+`guake` and `yakuake` toggle their drop-down, so they come last.
 
 System Settings covers GNOME, KDE, XFCE, Cinnamon, MATE and LXQt. It does not
 cover Budgie, Deepin, UKUI or LXDE, though it gracefully falls back to opening

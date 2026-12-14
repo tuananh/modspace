@@ -94,7 +94,7 @@ desktop environments, GPU vendors and non-systemd distros. Full audit:
 
 ### Desktop coverage
 
-- [ ] Expand terminal discovery with `$TERMINAL`, Ghostty, qterminal,
+- [x] Expand terminal discovery with `$TERMINAL`, Ghostty, qterminal,
       lxterminal, terminator, tilix, urxvt, st and Guake/Yakuake.
 - [ ] Expand System Settings discovery for Budgie, Deepin, UKUI and LXDE.
 - [ ] Audit GNOME, KDE, XFCE, Cinnamon, MATE, LXQt, i3, Sway and Hyprland
