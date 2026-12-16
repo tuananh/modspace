@@ -1,3 +1,6 @@
+// Package calculator evaluates natural-language arithmetic and unit
+// conversions.
+//
 // Adapted from LineSolv (https://github.com/rkriad585/LineSolv), MIT License.
 package calculator
 
@@ -1085,7 +1088,7 @@ func convertCurrencies(s string) string {
 	if strings.Contains(s, " in ") || strings.Contains(s, " to ") || strings.Contains(s, " as ") {
 		targetCode := matches[0].code
 		idx := 0
-		return currencyAnyPattern.ReplaceAllStringFunc(s, func(full string) string {
+		return currencyAnyPattern.ReplaceAllStringFunc(s, func(string) string {
 			mi := matches[idx]
 			idx++
 			if mi.code == "" || mi.code == targetCode {
@@ -1096,7 +1099,7 @@ func convertCurrencies(s string) string {
 	}
 	// No conversion keyword — just strip all currency symbols
 	idx := 0
-	return currencyAnyPattern.ReplaceAllStringFunc(s, func(full string) string {
+	return currencyAnyPattern.ReplaceAllStringFunc(s, func(string) string {
 		mi := matches[idx]
 		idx++
 		return mi.numStr

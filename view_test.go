@@ -28,9 +28,9 @@ func testLauncherWithDesktop(t *testing.T, desktop string) (*launcher, *config, 
 		launched = append(launched, app.Name)
 		return nil
 	}
-	l.openExternal = func(url string) error { return nil }
-	l.openPath = func(path string) error { return nil }
-	l.notify = func(title, body string) {}
+	l.openExternal = func(string) error { return nil }
+	l.openPath = func(string) error { return nil }
+	l.notify = func(string, string) {}
 	l.after = func(time.Duration, func()) {}
 	l.onHide = func() { launched = append(launched, "--hidden") }
 	l.systemPoweroff = func() error { return nil }

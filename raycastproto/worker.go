@@ -22,6 +22,8 @@ type Worker struct {
 	once sync.Once
 }
 
+// Start loads the extension command on a new QuickJS worker and reports its
+// initial snapshot through onReady.
 func Start(dir, command string, onReady func(*Extension, Snapshot, error)) *Worker {
 	w := &Worker{jobs: make(chan func(*Extension)), done: make(chan struct{})}
 	go func() {
@@ -72,6 +74,8 @@ func (w *Worker) Do(job func(*Extension)) bool {
 	}
 }
 
+// Close stops the worker once its current job finishes. It is safe to call
+// more than once or on a nil Worker.
 func (w *Worker) Close() {
 	if w == nil {
 		return

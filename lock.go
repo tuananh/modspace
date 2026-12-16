@@ -220,11 +220,11 @@ func startDirectLocker(args []string) error {
 func lockWithDirectLocker() error {
 	var last error
 	for _, args := range directLockers() {
-		if err := startDirectLocker(args); err == nil {
+		err := startDirectLocker(args)
+		if err == nil {
 			return nil
-		} else {
-			last = err
 		}
+		last = err
 	}
 	if last != nil {
 		return last

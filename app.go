@@ -1746,7 +1746,8 @@ func (l *launcher) registerShortcut() {
 	candidates := shortcutCandidates(l.cfg)
 	var lastErr error
 	for _, c := range candidates {
-		if err := mygo.GlobalShortcut.Register(c, l.toggle); err == nil {
+		err := mygo.GlobalShortcut.Register(c, l.toggle)
+		if err == nil {
 			l.shortcut = c
 			l.shortcutErr = ""
 			l.shortcutNotice = false
@@ -1756,10 +1757,9 @@ func (l *launcher) registerShortcut() {
 			}
 			l.shortcutRev.Update(func(n int) int { return n + 1 })
 			return
-		} else {
-			lastErr = err
-			logf("shortcut %s: %v", c, err)
 		}
+		lastErr = err
+		logf("shortcut %s: %v", c, err)
 	}
 	l.shortcut = ""
 	if lastErr != nil {

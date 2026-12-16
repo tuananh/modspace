@@ -25,23 +25,27 @@ import (
 //go:embed runtime.js
 var runtimeJS []byte
 
+// Action is an action exposed by the extension UI.
 type Action struct {
 	Title   string
 	Section string
 	Handler string
 }
 
+// Filter is a dropdown filter rendered by the extension UI.
 type Filter struct {
 	Title string
 	Value string
 }
 
+// MetadataTag is a tag shown in a detail view's metadata.
 type MetadataTag struct {
 	Text  string
 	Color string
 	Icon  string
 }
 
+// MetadataItem is one entry in a detail view's metadata list.
 type MetadataItem struct {
 	Kind   string // link, label, tags, separator
 	Title  string
@@ -51,6 +55,7 @@ type MetadataItem struct {
 	Tags   []MetadataTag
 }
 
+// Layout describes the Grid layout hints used by the extension UI.
 type Layout struct {
 	Kind             string
 	Columns          int
@@ -60,6 +65,7 @@ type Layout struct {
 	SelectionHandler string
 }
 
+// DetailData is the parsed detail view shown for the active item.
 type DetailData struct {
 	Markdown string
 	Title    string
@@ -67,6 +73,7 @@ type DetailData struct {
 	Actions  []Action
 }
 
+// Mon is one list or grid item rendered by the extension.
 type Mon struct {
 	ID             int
 	Key            string
@@ -85,6 +92,7 @@ type timer struct {
 	repeat   time.Duration
 }
 
+// Extension owns a QuickJS session for one Raycast extension command.
 type Extension struct {
 	ctx        *quickjs.Context
 	tiny       *quickjs.Value
@@ -334,11 +342,11 @@ func (e *Extension) invokeSync(api, method, argsJSON string) (any, error) {
 		}
 		return out, nil
 	case "realpath":
-		real, err := filepath.EvalSymlinks(path)
+		resolvedPath, err := filepath.EvalSymlinks(path)
 		if err != nil {
 			return nil, err
 		}
-		return real, nil
+		return resolvedPath, nil
 	case "mkdir":
 		recursive := false
 		if len(args) > 1 {
@@ -388,8 +396,8 @@ func (e *Extension) Wait(d time.Duration) {
 	}
 }
 
-func (e *Extension) pump(max time.Duration) {
-	deadline := time.Now().Add(max)
+func (e *Extension) pump(maxWait time.Duration) {
+	deadline := time.Now().Add(maxWait)
 	for time.Now().Before(deadline) {
 		e.ctx.ProcessJobs()
 		e.ctx.LoopOnce()
@@ -566,10 +574,12 @@ func (e *Extension) hostRequest(api, method, argsJSON string) (string, error) {
 	return string(out), err
 }
 
+// Dispatch runs a handler with no arguments.
 func (e *Extension) Dispatch(handler string) error {
 	return e.DispatchArgs(handler, nil)
 }
 
+// DispatchArgs runs a handler with arguments and records the rendered tree.
 func (e *Extension) DispatchArgs(handler string, args []any) error {
 	e.rendered = ""
 	e.failure = ""
@@ -612,6 +622,7 @@ func (e *Extension) DispatchArgs(handler string, args []any) error {
 	return nil
 }
 
+// Tree decodes the last rendered tree.
 func (e *Extension) Tree() (map[string]any, error) {
 	var tree map[string]any
 	if err := json.Unmarshal([]byte(e.rendered), &tree); err != nil {
@@ -703,6 +714,7 @@ func (e *Extension) Filters() ([]Filter, string) {
 	return filters, handler
 }
 
+// Mons returns the items on the active list or grid screen.
 func (e *Extension) Mons() ([]Mon, error) { return e.Items() }
 
 // Items reads Grid.Item and List.Item nodes from the active screen.
@@ -894,6 +906,7 @@ func walkMetadata(n map[string]any) []MetadataItem {
 	return out
 }
 
+// Detail returns the active detail view's Markdown and title.
 func (e *Extension) Detail() (string, string) {
 	d := e.DetailData()
 	return d.Markdown, d.Title

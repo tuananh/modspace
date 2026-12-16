@@ -1,3 +1,6 @@
+// Package calculator evaluates natural-language arithmetic and unit
+// conversions.
+//
 // Adapted from LineSolv (https://github.com/rkriad585/LineSolv), MIT License.
 package calculator
 
@@ -245,7 +248,7 @@ func isCurrencyUnit(name string) bool {
 
 // RegisterUnit adds a custom unit to the conversion database.
 // phrases is a comma-separated list of aliases; ratio is the conversion factor to SI.
-func (e *Engine) RegisterUnit(name string, phrases string, format string, ratio float64) {
+func (e *Engine) RegisterUnit(name string, phrases string, _ string, ratio float64) {
 	lower := strings.ToLower(name)
 	unitDB[lower] = unitInfo{name: name, toSI: ratio}
 	for _, p := range strings.Split(phrases, ",") {

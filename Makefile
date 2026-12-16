@@ -3,10 +3,12 @@
 #   make            build bin/modspace
 #   make run        run the development app
 #   make test       run the test suite
+#   make lint       run revive with revive.toml
 #   make install    package and install system-wide (/usr/bin/modspace)
 #   make clean      remove build output
 
 GO          ?= go
+REVIVE      ?= revive
 BIN         ?= bin/modspace
 BUILD_DIR   ?= build
 PACKAGE_DIR ?= $(BUILD_DIR)/linux-amd64
@@ -24,7 +26,7 @@ DESTDIR     ?=
 SUDO        ?= sudo
 
 .DEFAULT_GOAL := build
-.PHONY: all build run test vet fmt check package install uninstall clean help
+.PHONY: all build run test lint vet fmt check package install uninstall clean help
 
 all: build
 
@@ -41,6 +43,10 @@ run:
 test:
 	$(GO) test ./...
 
+## lint: run revive with the project configuration
+lint:
+	$(REVIVE) -config revive.toml -formatter friendly -set_exit_status ./...
+
 ## vet: run go vet
 vet:
 	$(GO) vet ./...
@@ -49,8 +55,8 @@ vet:
 fmt:
 	gofmt -w *.go
 
-## check: vet and test
-check: vet test
+## check: lint, vet and test
+check: lint vet test
 
 ## package: build the .deb, .rpm, PKGBUILD and archive in build/
 ## (requires a CGO-capable mygo build; currently QuickJS means this target is not used by install)

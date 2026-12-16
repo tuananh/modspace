@@ -19,7 +19,7 @@ type metrics struct {
 
 // newMetrics derives the interface scale from the display the palette will
 // open on. A config value overrides it.
-func newMetrics(d mygo.Display, override float64) metrics {
+func newMetrics(_ mygo.Display, override float64) metrics {
 	// The design is 750×475 DIPs at 100%; it does not grow with the display.
 	// A user who wants a larger palette sets "scale" in the config.
 	scale := 1.0

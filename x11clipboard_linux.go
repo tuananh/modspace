@@ -94,8 +94,8 @@ func readX11PNGSync() []byte {
 		return nil
 	}
 
-	get := func(delete bool) *xproto.GetPropertyReply {
-		reply, err := xproto.GetProperty(conn, delete, win, property, xproto.GetPropertyTypeAny, 0, 0x1fffffff).Reply()
+	get := func(deleteProperty bool) *xproto.GetPropertyReply {
+		reply, err := xproto.GetProperty(conn, deleteProperty, win, property, xproto.GetPropertyTypeAny, 0, 0x1fffffff).Reply()
 		if err != nil {
 			return nil
 		}

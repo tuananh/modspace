@@ -468,7 +468,7 @@ func (l *launcher) weatherHero(m paletteMetrics, data *weatherForecast) {
 	})
 }
 
-func (l *launcher) weatherChartLabels(data *weatherForecast, m paletteMetrics) {
+func (l *launcher) weatherChartLabels(_ *weatherForecast, m paletteMetrics) {
 	ui.Row().Style(s.Width(s.Fill), s.Align(s.Center), s.Justify(s.SpaceBetween)).Children(func() {
 		for _, label := range []string{"Now", "6h", "12h", "18h"} {
 			ui.Text(label).Style(s.FontSize(m.v(9.5)), s.TextColor(s.RGBA(255, 255, 255, 0.72)))
@@ -567,12 +567,12 @@ func (l *launcher) weatherPickerOverlay() {
 			ui.Row().Style(s.Width(s.Fill), s.Align(s.Center), s.Gap(m.v(7))).Children(func() {
 				ui.Icon(glyphPin).Style(s.Width(m.v(16)), s.Height(m.v(16)), s.TextColor(colors.textSecondary))
 				ui.Text("Default location").Style(s.FontSize(m.v(13.5)), s.FontWeight(s.Medium), s.TextColor(colors.textPrimary), s.Grow(1))
-				close := ui.Row().Style(
+				closeButton := ui.Row().Style(
 					s.Width(m.v(23)), s.Height(m.v(23)), s.Radius(m.v(12)),
 					s.Align(s.Center), s.Justify(s.Center), s.Cursor(s.CursorPointer),
 					s.Hover(s.Background(colors.controlHover)),
 				).Role(ui.RoleButton).Label("Close location picker").OnClick(l.closeWeatherPicker)
-				close.Children(func() {
+				closeButton.Children(func() {
 					ui.Icon(glyphClose).Style(s.Width(m.v(15)), s.Height(m.v(15)), s.TextColor(colors.textSecondary))
 				})
 			})

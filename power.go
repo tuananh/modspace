@@ -426,11 +426,11 @@ func runPower(s powerStack, kind powerKind) error {
 		if _, err := exec.LookPath(c.Args[0]); err != nil {
 			continue
 		}
-		if err := runPowerCommand(c.Args); err == nil {
+		err := runPowerCommand(c.Args)
+		if err == nil {
 			return nil
-		} else {
-			failures = appendUnique(failures, err.Error())
 		}
+		failures = appendUnique(failures, err.Error())
 	}
 	if len(failures) > 0 {
 		return fmt.Errorf("%s (detected: %s)", strings.Join(failures, "; "), s.describe())
@@ -445,11 +445,11 @@ func logout(s powerStack) error {
 		if _, err := exec.LookPath(c.Args[0]); err != nil {
 			continue
 		}
-		if err := runPowerCommand(c.Args); err == nil {
+		err := runPowerCommand(c.Args)
+		if err == nil {
 			return nil
-		} else {
-			failures = appendUnique(failures, err.Error())
 		}
+		failures = appendUnique(failures, err.Error())
 	}
 	if len(failures) > 0 {
 		return fmt.Errorf("%s (detected: %s)", strings.Join(failures, "; "), s.describe())

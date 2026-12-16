@@ -46,5 +46,11 @@ jobs:
       - name: Vet
         run: go vet ./...
 
+      - name: Install revive
+        run: go install github.com/mgechev/revive@v1.17.1
+
+      - name: Lint
+        run: "$(go env GOPATH)/bin/revive" -config revive.toml -formatter friendly -set_exit_status ./...
+
       - name: Test
         run: go test -vet=off -count=1 -timeout 120s ./...

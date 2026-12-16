@@ -1,3 +1,6 @@
+// Package calculator evaluates natural-language arithmetic and unit
+// conversions.
+//
 // Adapted from LineSolv (https://github.com/rkriad585/LineSolv), MIT License.
 package calculator
 
