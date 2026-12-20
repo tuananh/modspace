@@ -373,7 +373,7 @@ func (l *launcher) view() {
 	l.viewReady = true
 	l.sections = ui.NewMemoFunc(func() []launcherSection {
 		l.usageRev.Get() // recompute as usage changes
-		return buildSections(availableEntries(l.entries.Get()), l.query.Get(), l.favorites.Get(), l.cfg, l.now(), l.openAIQuery)
+		return buildSections(availableEntries(l.entries.Get()), l.query.Get(), l.favorites.Get(), l.cfg, l.now(), l.openAIQuery, l.openTerminalCommand)
 	}, sectionsEqual)
 	l.rows = ui.NewMemoFunc(func() []listRow { return buildRows(l.sections.Get()) }, rowsEqual)
 	l.emojiMemo = ui.NewMemoFunc(func() emojiResults {
@@ -680,6 +680,9 @@ func (l *launcher) headerBar() {
 		ui.Dynamic(func() {
 			l.calcInline.Get()
 			ui.Show(func() bool {
+				if _, ok := terminalCommandFromQuery(l.query.Get()); ok {
+					return false
+				}
 				return !l.emojiOpen.Get() && !l.clipOpen.Get() &&
 					!l.inlineCalcVisible() && strings.TrimSpace(l.query.Get()) != ""
 			}, func() {
@@ -821,6 +824,9 @@ func (l *launcher) emptyState() {
 	ui.Text(func() string {
 		if l.loading.Get() {
 			return "Finding applications…"
+		}
+		if _, ok := terminalCommandFromQuery(l.query.Get()); ok {
+			return "Type a command after > to run it in your terminal."
 		}
 		return "No apps or commands match."
 	}).Style(s.Padding(l.metrics.v(8), l.metrics.v(6)), s.TextColor(colors.textTertiary), s.FontSize(l.metrics.titleFont))
@@ -1918,24 +1924,6 @@ func (l *launcher) ready() {
 		l.reloadApps(false)
 	}
 	go l.refreshCalcRates()
-}
-
-// openTerminal starts the user's terminal emulator: $TERMINAL when it names
-// one that can start, then the terminals modspace knows.
-func (l *launcher) openTerminal() error {
-	for _, args := range terminalCandidates(os.Getenv) {
-		path, err := exec.LookPath(args[0])
-		if err != nil {
-			continue
-		}
-		cmd := exec.Command(path, args[1:]...)
-		if err := cmd.Start(); err != nil {
-			continue
-		}
-		_ = cmd.Process.Release()
-		return nil
-	}
-	return errors.New("no terminal emulator was found")
 }
 
 // takeScreenshot saves the screen to Pictures/modspace with the desktop's

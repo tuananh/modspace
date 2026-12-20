@@ -22,6 +22,8 @@ and professional desktop background.
 
 - **Search applications and commands** with icons, fuzzy matching and learned
   frecency.
+- **Run a shell command** from the search field — type `>` and a command, like
+  `>top`, to start your terminal with it.
 - **Favorites and suggestions** that put the things you use most first.
 - **System actions**: terminal, files, settings, lock, logout, restart,
   shutdown, suspend, screenshots and volume.
@@ -46,6 +48,19 @@ built-in actions in one ranked list.
 
 Frequently used items rise to the top. Pin favorites with
 `Ctrl+Shift+F`, or use the Actions menu for file-manager and copy shortcuts.
+
+### Run a command in the terminal
+
+Type `>` followed by a shell command and press `Enter`. modspace opens your
+default terminal with the command running there:
+
+```text
+>top
+```
+
+The terminal is chosen the same way as **Open Terminal**: `$TERMINAL` first,
+then the terminals modspace knows. The window stays open with your shell after
+the command exits.
 
 <p align="center">
   <img src="docs/actions.jpg" width="72%" alt="Application actions menu" />

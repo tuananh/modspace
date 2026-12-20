@@ -1,6 +1,7 @@
 package main
 
 import (
+	"errors"
 	"log"
 	"os"
 	"path/filepath"
@@ -483,8 +484,17 @@ func availableEntries(all []entry) []entry {
 // buildSections lays out what the palette shows for a query: Favorites and
 // Suggestions for the empty field, per-kind sections below them, one
 // Results section while searching, and the query's own fallbacks.
-func buildSections(all []entry, query string, favoritesKeys []string, cfg *config, now time.Time, askAI func(string)) []launcherSection {
+func buildSections(all []entry, query string, favoritesKeys []string, cfg *config, now time.Time, askAI func(string), runTerminal func(string) error) []launcherSection {
 	q := strings.TrimSpace(query)
+	if command, ok := terminalCommandFromQuery(q); ok {
+		if command == "" {
+			return nil
+		}
+		return []launcherSection{{
+			id:      "terminal",
+			entries: []entry{terminalCommandEntry(command, runTerminal)},
+		}}
+	}
 	if q != "" {
 		results := rank(all, q, cfg, now)
 		if len(results) > 60 {
@@ -701,6 +711,26 @@ func fallbackEntries(query string, askAI func(string)) []entry {
 		})
 	}
 	return out
+}
+
+// terminalCommandEntry is the single row a ">command" query shows. It runs
+// the command in the default terminal.
+func terminalCommandEntry(command string, run func(string) error) entry {
+	return entry{
+		id:       "terminal-command:" + command,
+		kind:     kindCommand,
+		name:     "Run command in Terminal",
+		subtitle: command,
+		glyph:    glyphTerminal,
+		tint:     tintGreen,
+		keywords: []string{"terminal", "run", "command", "shell"},
+		run: func() error {
+			if run == nil {
+				return errors.New("no terminal command runner")
+			}
+			return run(command)
+		},
+	}
 }
 
 // flatten returns the selectable rows of sections in visual order.

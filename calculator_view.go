@@ -114,14 +114,24 @@ func (l *launcher) evalInlineCalc(query string) {
 		l.calcInline.Set(calcResult{})
 		return
 	}
+	if _, ok := terminalCommandFromQuery(query); ok {
+		l.calcInline.Set(calcResult{})
+		return
+	}
 	l.calcInline.Set(calcEvaluateQuery(query, l.calcInlineEngine))
 }
 
 func (l *launcher) inlineCalcVisible() bool {
+	if _, ok := terminalCommandFromQuery(l.query.Get()); ok {
+		return false
+	}
 	return strings.TrimSpace(l.calcInline.Get().Result) != ""
 }
 
 func (l *launcher) inlineCalcAvailable() bool {
+	if _, ok := terminalCommandFromQuery(l.query.Peek()); ok {
+		return false
+	}
 	return strings.TrimSpace(l.calcInline.Peek().Result) != ""
 }
 

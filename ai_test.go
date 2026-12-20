@@ -68,7 +68,7 @@ func TestAIChatsRoundTrip(t *testing.T) {
 
 func TestQuickAIFallback(t *testing.T) {
 	var asked string
-	secs := buildSections(nil, "what", nil, &config{}, nowForTest(), func(q string) { asked = q })
+	secs := buildSections(nil, "what", nil, &config{}, nowForTest(), func(q string) { asked = q }, nil)
 	found := false
 	for _, sec := range secs {
 		for _, e := range sec.entries {

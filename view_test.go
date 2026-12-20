@@ -1,6 +1,7 @@
 package main
 
 import (
+	"os"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -225,6 +226,43 @@ func TestQuickWebAppearsWithQuery(t *testing.T) {
 	tt.Frame()
 	if !strings.Contains(strings.Join(tt.Texts(), "\n"), "Quick Web") {
 		t.Fatalf("no Quick Web: %v", tt.Texts())
+	}
+}
+
+func TestViewTerminalCommand(t *testing.T) {
+	_, _, tt := testLauncher(t)
+	dir := t.TempDir()
+	marker := filepath.Join(dir, "args")
+	term := filepath.Join(dir, "custom-term")
+	writeFakeTerminal(t, term, marker)
+	t.Setenv("TERMINAL", term)
+	t.Setenv("SHELL", "/bin/sh")
+	if err := tt.Focus("Search apps and commands"); err != nil {
+		t.Fatal(err)
+	}
+	tt.Type(">")
+	tt.Frame()
+	if !tt.HasText("Type a command after > to run it in your terminal.") {
+		t.Fatalf("bare > showed no hint: %v", tt.Texts())
+	}
+	tt.Type("top")
+	tt.Frame()
+	if !tt.HasText("Run command in Terminal") || !tt.HasText("top") {
+		t.Fatalf("no terminal command row: %v", tt.Texts())
+	}
+	texts := strings.Join(tt.Texts(), "\n")
+	if tt.HasText("Quick Web") || tt.HasText("Quick AI") || strings.Contains(texts, "Search the Web") {
+		t.Fatalf("other fallbacks shown for terminal command: %v", tt.Texts())
+	}
+	tt.Key(0, ui.KeyEnter)
+	tt.Frame()
+	waitForFile(t, marker)
+	got, err := os.ReadFile(marker)
+	if err != nil {
+		t.Fatalf("read marker: %v", err)
+	}
+	if !strings.Contains(string(got), "top") {
+		t.Fatalf("terminal args %q did not include the command", got)
 	}
 }
 
