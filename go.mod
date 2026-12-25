@@ -6,9 +6,9 @@ tool github.com/egoist/mygo/cmd/mygo
 
 require (
 	github.com/buke/quickjs-go v0.7.8
-	github.com/ebitengine/purego v0.11.1
-	github.com/egoist/mygo v1.0.0-beta.12
-	github.com/jezek/xgb v1.1.1
+	github.com/ebitengine/purego v0.11.3
+	github.com/egoist/mygo v1.0.0-beta.16
+	github.com/jezek/xgb v1.3.1
 	golang.org/x/text v0.45.0
 )
 
